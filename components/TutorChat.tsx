@@ -7,6 +7,7 @@ import ChatMessageComponent from "./ChatMessage";
 import StatusBar from "./StatusBar";
 import UnderstandingSummary from "./UnderstandingSummary";
 import PracticeProblem from "./PracticeProblem";
+import ConceptOverviewModal from "./ConceptOverviewModal";
 
 function makeWelcomeMessage(problem: BinarySearchProblem): string {
   return `Welcome! I'm your Binary Search tutor. 👋
@@ -40,6 +41,7 @@ export default function TutorChat() {
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isProDark, setIsProDark] = useState(false);
+  const [isGuideOpen, setIsGuideOpen] = useState(false);
   const [solutionTableMap, setSolutionTableMap] = useState<Record<number, IterationRow[]>>({});
   const [revealedTraceRows, setRevealedTraceRows] = useState<IterationRow[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -241,6 +243,18 @@ export default function TutorChat() {
               </p>
               <button
                 type="button"
+                onClick={() => setIsGuideOpen(true)}
+                className="flex items-center gap-1 text-xs font-medium px-3 py-1 rounded-full transition-all hover:opacity-80"
+                style={{
+                  backgroundColor: "var(--apple-surface)",
+                  color: "var(--apple-blue-link)",
+                  border: "1px solid var(--apple-border)",
+                }}
+              >
+                ✦ Visual Guide
+              </button>
+              <button
+                type="button"
                 onClick={handleRandomProblem}
                 className="flex items-center gap-1 text-xs font-medium px-3 py-1 rounded-full transition-all hover:opacity-80"
                 style={{
@@ -286,9 +300,59 @@ export default function TutorChat() {
 
         {/* Messages — scrollable, fills remaining space */}
         <div
-          className="flex-1 overflow-y-auto px-6 py-6 space-y-5"
+          className="flex-1 overflow-y-auto px-6 py-5 space-y-4"
           style={{ backgroundColor: "var(--apple-bg)" }}
         >
+          {/* Compact Apple-style Hero Graphic Card on Turn 0 */}
+          {session.turnCount === 0 && !session.isRunComplete && (
+            <div
+              className="rounded-3xl p-5 flex items-center justify-between gap-4 animate-pop-in"
+              style={{
+                background:
+                  "linear-gradient(135deg, rgba(0, 113, 227, 0.08) 0%, rgba(48, 209, 88, 0.06) 100%)",
+                border: "1px solid var(--apple-border)",
+              }}
+            >
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <span
+                    className="text-[10px] font-semibold uppercase tracking-widest px-2 py-0.5 rounded-full"
+                    style={{ backgroundColor: "var(--apple-blue)", color: "#ffffff" }}
+                  >
+                    {activeProblem.difficulty}
+                  </span>
+                  <span className="text-xs font-medium" style={{ color: "var(--apple-ink-secondary)" }}>
+                    {activeProblem.title}
+                  </span>
+                </div>
+                <h2 className="text-base sm:text-lg font-semibold tracking-[-0.02em]">
+                  Find <span className="font-mono" style={{ color: "var(--apple-blue)" }}>{activeProblem.target}</span> in {activeProblem.array.length} sorted elements
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setIsGuideOpen(true)}
+                  className="text-xs font-medium hover:underline"
+                  style={{ color: "var(--apple-blue-link)" }}
+                >
+                  Open Visual Guide &amp; Complexity Graph →
+                </button>
+              </div>
+
+              {/* Floating SVG Binary Search Scope Graphic */}
+              <svg
+                viewBox="0 0 88 64"
+                className="w-20 h-14 flex-shrink-0 hidden sm:block animate-float-slow"
+                aria-hidden="true"
+              >
+                <rect x="4" y="18" width="80" height="28" rx="9" fill="var(--apple-blue)" opacity="0.16" />
+                <rect x="33" y="12" width="22" height="40" rx="8" fill="var(--apple-blue)" />
+                <text x="44" y="36" textAnchor="middle" fontSize="11" fill="#ffffff" fontWeight="700" fontFamily="monospace">
+                  mid
+                </text>
+              </svg>
+            </div>
+          )}
+
           {session.messages.map((msg, idx) => (
             <ChatMessageComponent
               key={idx}
@@ -418,10 +482,10 @@ export default function TutorChat() {
 
       {/* ── RIGHT: Practice problem sidebar ── */}
       <aside
-        className="flex-shrink-0 w-80 xl:w-96 overflow-y-auto transition-colors duration-200"
+        className="flex-shrink-0 w-[350px] xl:w-[410px] overflow-y-auto transition-colors duration-200"
         style={{ backgroundColor: "var(--apple-surface)" }}
       >
-        <div className="p-5">
+        <div className="p-4">
           <PracticeProblem
             problem={activeProblem}
             revealedRows={revealedTraceRows}
@@ -432,6 +496,7 @@ export default function TutorChat() {
         </div>
       </aside>
 
+      <ConceptOverviewModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} />
     </div>
   );
 }

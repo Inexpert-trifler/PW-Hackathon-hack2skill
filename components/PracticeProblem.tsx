@@ -21,6 +21,7 @@ export default function PracticeProblem({
 }: Props) {
   const array = problem.array;
   const [mode, setMode] = useState<"guided" | "sandbox">("guided");
+  const [refTab, setRefTab] = useState<"checklist" | "formulas">("checklist");
   const [sandboxTarget, setSandboxTarget] = useState<number>(problem.target);
   const [stepIdx, setStepIdx] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
@@ -84,7 +85,7 @@ export default function PracticeProblem({
 
   return (
     <div
-      className="rounded-[20px] p-5 space-y-5 sticky top-4 transition-colors duration-200"
+      className="rounded-[20px] p-4 space-y-3.5 sticky top-3 transition-colors duration-200"
       style={{
         backgroundColor: "var(--apple-bg)",
         border: "1px solid var(--apple-border)",
@@ -256,8 +257,10 @@ export default function PracticeProblem({
             return (
               <div key={idx} className="flex flex-col items-center gap-1">
                 <div
-                  className={`flex flex-col items-center rounded-xl px-2.5 py-1.5 min-w-[2.5rem] transition-all duration-300 tabular-nums ${
-                    isOutOfRange ? "opacity-30 scale-95" : "opacity-100"
+                  className={`flex flex-col items-center rounded-xl px-2.5 py-1.5 min-w-[2.4rem] transition-all duration-300 tabular-nums ${
+                    isOutOfRange ? "opacity-25 scale-90" : "opacity-100"
+                  } ${isMid && !isFound ? "animate-glow-pulse scale-105" : ""} ${
+                    isFound ? "scale-105" : ""
                   }`}
                   style={{
                     backgroundColor: isFound
@@ -311,6 +314,30 @@ export default function PracticeProblem({
             );
           })}
         </div>
+
+        {/* Active Search Window Bar */}
+        {currentStep && (
+          <div className="mt-2 space-y-1">
+            <div
+              className="relative h-1.5 w-full rounded-full overflow-hidden"
+              style={{ backgroundColor: "var(--apple-surface)" }}
+            >
+              <div
+                className="absolute top-0 bottom-0 rounded-full transition-all duration-300"
+                style={{
+                  left: `${(currentStep.low / array.length) * 100}%`,
+                  width: `${((currentStep.high - currentStep.low + 1) / array.length) * 100}%`,
+                  backgroundColor: foundRow && currentStep.array_mid === displayTarget ? "#30d158" : "var(--apple-blue)",
+                }}
+              />
+            </div>
+            <div className="flex justify-between text-[10px] font-mono" style={{ color: "var(--apple-ink-tertiary)" }}>
+              <span>low = {currentStep.low}</span>
+              <span>window: {currentStep.high - currentStep.low + 1} items</span>
+              <span>high = {currentStep.high}</span>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Interactive Stepper Controls (active in Sandbox or when Guided rows are revealed) */}
@@ -432,65 +459,62 @@ export default function PracticeProblem({
         </div>
       </div>
 
-      {/* Required response items (Guided mode) */}
-      {mode === "guided" && (
-        <div>
-          <p
-            className="text-[11px] font-semibold mb-2 uppercase tracking-wider"
-            style={{ color: "var(--apple-ink-secondary)" }}
-          >
-            Your answer should include
-          </p>
-          <ol
-            className="text-xs space-y-1.5 list-decimal list-inside leading-relaxed"
-            style={{ color: "var(--apple-ink-secondary)" }}
-          >
-            <li>
-              Initial values of{" "}
-              <code className="px-1 py-0.5 rounded" style={{ color: "var(--apple-blue-link)", backgroundColor: "var(--apple-surface)" }}>
-                low
-              </code>{" "}
-              and{" "}
-              <code className="px-1 py-0.5 rounded" style={{ color: "var(--apple-blue-link)", backgroundColor: "var(--apple-surface)" }}>
-                high
-              </code>
-            </li>
-            <li>
-              <code className="px-1 py-0.5 rounded" style={{ color: "var(--apple-blue-link)", backgroundColor: "var(--apple-surface)" }}>
-                mid
-              </code>{" "}
-              index and{" "}
-              <code className="px-1 py-0.5 rounded" style={{ color: "var(--apple-blue-link)", backgroundColor: "var(--apple-surface)" }}>
-                array[mid]
-              </code>{" "}
-              in every iteration
-            </li>
-            <li>
-              How{" "}
-              <code className="px-1 py-0.5 rounded" style={{ color: "var(--apple-blue-link)", backgroundColor: "var(--apple-surface)" }}>
-                low
-              </code>{" "}
-              or{" "}
-              <code className="px-1 py-0.5 rounded" style={{ color: "var(--apple-blue-link)", backgroundColor: "var(--apple-surface)" }}>
-                high
-              </code>{" "}
-              changes after each comparison
-            </li>
-            <li>Final index where target is found</li>
-            <li>Number of middle elements inspected</li>
-          </ol>
+      {/* Compact Reference Tabs: Checklist | Formulas */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between">
+          <div className="flex gap-1">
+            <button
+              type="button"
+              onClick={() => setRefTab("checklist")}
+              className="text-[11px] font-semibold px-2.5 py-1 rounded-full transition-all"
+              style={{
+                backgroundColor: refTab === "checklist" ? "var(--apple-surface)" : "transparent",
+                color: refTab === "checklist" ? "var(--apple-ink)" : "var(--apple-ink-secondary)",
+              }}
+            >
+              Checklist
+            </button>
+            <button
+              type="button"
+              onClick={() => setRefTab("formulas")}
+              className="text-[11px] font-semibold px-2.5 py-1 rounded-full transition-all"
+              style={{
+                backgroundColor: refTab === "formulas" ? "var(--apple-surface)" : "transparent",
+                color: refTab === "formulas" ? "var(--apple-ink)" : "var(--apple-ink-secondary)",
+              }}
+            >
+              Key Formulas
+            </button>
+          </div>
         </div>
-      )}
 
-      {/* Key formulas — Apple Pro-style dark contrast tile */}
-      <div className="bg-[#1d1d1f] text-[#f5f5f7] rounded-2xl p-4 space-y-1.5 border border-white/10">
-        <p className="text-[11px] font-semibold text-[#86868b] uppercase tracking-wider mb-1.5">
-          Key formulas
-        </p>
-        <code className="block text-xs text-[#30d158]">mid = floor((low + high) / 2)</code>
-        <code className="block text-xs text-[#ffd60a]">if a[mid] &lt; target → low = mid + 1</code>
-        <code className="block text-xs text-[#ff453a]">if a[mid] &gt; target → high = mid - 1</code>
-        <code className="block text-xs text-[#64d2ff]">stop when low &gt; high</code>
+        {refTab === "checklist" ? (
+          <ol
+            className="text-[11px] space-y-1 list-decimal list-inside leading-relaxed"
+            style={{ color: "var(--apple-ink-secondary)" }}
+          >
+            <li>
+              Initial <code style={{ color: "var(--apple-blue-link)" }}>low</code> &amp;{" "}
+              <code style={{ color: "var(--apple-blue-link)" }}>high</code>
+            </li>
+            <li>
+              <code style={{ color: "var(--apple-blue-link)" }}>mid</code> &amp;{" "}
+              <code style={{ color: "var(--apple-blue-link)" }}>array[mid]</code> per step
+            </li>
+            <li>
+              How <code style={{ color: "var(--apple-blue-link)" }}>low</code> /{" "}
+              <code style={{ color: "var(--apple-blue-link)" }}>high</code> updates
+            </li>
+            <li>Final result &amp; total elements inspected</li>
+          </ol>
+        ) : (
+          <div className="bg-[#1d1d1f] text-[#f5f5f7] rounded-2xl p-3.5 space-y-1 border border-white/10">
+            <code className="block text-[11px] text-[#30d158]">mid = floor((low + high) / 2)</code>
+            <code className="block text-[11px] text-[#ffd60a]">if a[mid] &lt; target → low = mid + 1</code>
+            <code className="block text-[11px] text-[#ff453a]">if a[mid] &gt; target → high = mid - 1</code>
+            <code className="block text-[11px] text-[#64d2ff]">stop when low &gt; high</code>
+          </div>
+        )}
       </div>
     </div>
   );

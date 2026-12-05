@@ -45,7 +45,33 @@ export default function UnderstandingSummary({
   const config = LABEL_CONFIG[label];
 
   return (
-    <div className="space-y-3 animate-pop-in">
+    <div className="space-y-3 animate-pop-in relative">
+      {/* Celebration particles for Demonstrated Understanding */}
+      {label === "Demonstrated Understanding" && (
+        <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-center overflow-visible" aria-hidden="true">
+          {[
+            { tx: "-65px", ty: "-38px", color: "#30d158" },
+            { tx: "-28px", ty: "-48px", color: "#0071e3" },
+            { tx: "24px", ty: "-50px", color: "#ffd60a" },
+            { tx: "62px", ty: "-36px", color: "#bf5af2" },
+            { tx: "-45px", ty: "-22px", color: "#ff9f0a" },
+            { tx: "48px", ty: "-24px", color: "#64d2ff" },
+          ].map((p, i) => (
+            <span
+              key={i}
+              className="confetti-dot absolute w-2 h-2 rounded-full"
+              style={
+                {
+                  backgroundColor: p.color,
+                  "--tx": p.tx,
+                  "--ty": p.ty,
+                } as React.CSSProperties
+              }
+            />
+          ))}
+        </div>
+      )}
+
       {/* Understanding label */}
       <div className={`rounded-2xl border ${config.border} ${config.bg} p-4`}>
         <div className="flex items-start justify-between gap-3">
