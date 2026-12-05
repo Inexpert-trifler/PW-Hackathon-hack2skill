@@ -357,14 +357,28 @@ export default function TutorChat() {
                 <h2 className="text-base sm:text-lg font-semibold tracking-[-0.02em]">
                   Find <span className="font-mono" style={{ color: "var(--apple-blue)" }}>{activeProblem.target}</span> in {activeProblem.array.length} sorted elements
                 </h2>
-                <button
-                  type="button"
-                  onClick={() => setIsGuideOpen(true)}
-                  className="text-xs font-medium hover:underline"
-                  style={{ color: "var(--apple-blue-link)" }}
-                >
-                  Open Visual Guide &amp; Complexity Graph →
-                </button>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setActiveView("ide")}
+                    className="text-xs font-semibold px-3.5 py-1.5 rounded-full text-white transition-all hover:opacity-90 active:scale-[0.98]"
+                    style={{ backgroundColor: "var(--apple-blue)" }}
+                  >
+                    &lt;/&gt; Open Code IDE
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsGuideOpen(true)}
+                    className="text-xs font-medium px-3 py-1.5 rounded-full transition-all hover:opacity-80"
+                    style={{
+                      backgroundColor: "var(--apple-bg)",
+                      color: "var(--apple-blue-link)",
+                      border: "1px solid var(--apple-border)",
+                    }}
+                  >
+                    ✦ Visual Guide &amp; Complexity Graph
+                  </button>
+                </div>
               </div>
 
               {/* Floating SVG Binary Search Scope Graphic */}
@@ -521,6 +535,7 @@ export default function TutorChat() {
                 isComplete={session.isRunComplete}
                 onSelectProblem={switchProblem}
                 onRandomProblem={handleRandomProblem}
+                onOpenIde={() => setActiveView("ide")}
               />
             </div>
           </aside>

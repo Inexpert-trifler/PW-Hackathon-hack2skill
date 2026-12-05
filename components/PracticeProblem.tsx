@@ -10,6 +10,7 @@ interface Props {
   isComplete?: boolean;
   onSelectProblem: (problem: BinarySearchProblem) => void;
   onRandomProblem: () => void;
+  onOpenIde?: () => void;
 }
 
 export default function PracticeProblem({
@@ -18,6 +19,7 @@ export default function PracticeProblem({
   isComplete = false,
   onSelectProblem,
   onRandomProblem,
+  onOpenIde,
 }: Props) {
   const array = problem.array;
   const [mode, setMode] = useState<"guided" | "sandbox">("guided");
@@ -516,6 +518,17 @@ export default function PracticeProblem({
           </div>
         )}
       </div>
+
+      {onOpenIde && (
+        <button
+          type="button"
+          onClick={onOpenIde}
+          className="w-full py-2 px-4 rounded-full text-xs font-semibold text-white transition-all hover:opacity-90 active:scale-[0.99]"
+          style={{ backgroundColor: "var(--apple-ink)", color: "var(--apple-bg)" }}
+        >
+          &lt;/&gt; Open Code &amp; Test IDE →
+        </button>
+      )}
     </div>
   );
 }
