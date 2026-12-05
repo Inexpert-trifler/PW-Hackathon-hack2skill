@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { buildSystemPrompt } from "@/lib/systemPrompt";
-import { TutorRequestBody, TutorResponse } from "@/lib/types";
-import { REFERENCE_ANSWER } from "@/lib/conceptCard";
+import { BinarySearchProblem, TutorRequestBody, TutorResponse } from "@/lib/types";
+import { PROBLEM_BANK, solveBinarySearch } from "@/lib/conceptCard";
 
 const INJECTION_PATTERNS = [
   /ignore (your |all |previous )?instructions/i,
@@ -24,28 +24,41 @@ function detectInjection(message: string): boolean {
   return INJECTION_PATTERNS.some((pattern) => pattern.test(message));
 }
 
-function buildFallbackResponse(turnCount: number, hintCount: number): TutorResponse {
+function buildFallbackResponse(
+  turnCount: number,
+  hintCount: number,
+  problem: BinarySearchProblem
+): TutorResponse {
+  const solved = solveBinarySearch(problem.array, problem.target);
+  const maxIndex = problem.array.length - 1;
   // Rule-based fallback when AI is unavailable
   if (turnCount >= 3 || hintCount >= 2) {
+    const stepsText = solved.iterations
+      .map(
+        (r) =>
+          `• Iteration ${r.iteration}: mid = ${r.mid}, array[${r.mid}] = ${r.array_mid}. ${r.decision}`
+      )
+      .join("\n");
+    const outcome = solved.found
+      ? `Target found at index ${solved.final_index}.`
+      : `Target ${problem.target} is not in the array (return -1).`;
     return {
       action: "solution",
       message:
-        "⚠️ AI tutor is temporarily unavailable. Here is the reference solution.\n\n" +
-        "Starting with low = 0, high = 8:\n" +
-        "• Iteration 1: mid = 4, array[4] = 23. Since 31 > 23, set low = 5.\n" +
-        "• Iteration 2: mid = 6, array[6] = 38. Since 31 < 38, set high = 5.\n" +
-        "• Iteration 3: mid = 5, array[5] = 31. Target found at index 5.\n" +
-        "3 middle elements inspected.",
+        `⚠️ AI tutor is temporarily unavailable. Here is the reference solution.\n\n` +
+        `Starting with low = 0, high = ${maxIndex}:\n` +
+        `${stepsText}\n${outcome}\n` +
+        `${solved.middle_elements_inspected} middle elements inspected.`,
       is_correct: false,
       understanding_label: "Getting Started",
-      next_step: "Review how low and high are updated after each comparison, then trace a search where the target is absent.",
-      solution_table: REFERENCE_ANSWER.iterations,
+      next_step:
+        "Review how low and high are updated after each comparison, then try a new question.",
+      solution_table: solved.iterations,
     };
   }
   return {
     action: "hint",
-    message:
-      "⚠️ AI tutor is temporarily unavailable. Here is a hint: start with low = 0 and high = 8. What is mid = floor((low + high) / 2)?",
+    message: `⚠️ AI tutor is temporarily unavailable. Here is a hint: start with low = 0 and high = ${maxIndex}. What is mid = floor((low + high) / 2)?`,
     is_correct: false,
   };
 }
@@ -61,7 +74,14 @@ export async function POST(req: NextRequest) {
       conversationHistory,
       lastMisconception,
       showSolution,
+      problem,
     } = body;
+
+    const activeProblem: BinarySearchProblem =
+      problem && Array.isArray(problem.array) && problem.array.length > 0
+        ? problem
+        : PROBLEM_BANK[0];
+    const solved = solveBinarySearch(activeProblem.array, activeProblem.target);
 
     // Validate turn limit server-side
     if (turnCount > 3) {
@@ -75,8 +95,7 @@ export async function POST(req: NextRequest) {
     if (!showSolution && detectInjection(learnerMessage)) {
       const redirectResponse: TutorResponse = {
         action: "redirect",
-        message:
-          "Let's stay focused on the Binary Search problem. 😊 Try explaining how you would locate 31 in the array [3, 8, 12, 17, 23, 31, 38, 42, 56] using Binary Search.",
+        message: `Let's stay focused on the Binary Search problem. 😊 Try explaining how you would locate ${activeProblem.target} in the array [${activeProblem.array.join(", ")}] using Binary Search.`,
         is_correct: false,
       };
       return NextResponse.json(redirectResponse);
@@ -85,7 +104,7 @@ export async function POST(req: NextRequest) {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
       console.error("GEMINI_API_KEY not set");
-      return NextResponse.json(buildFallbackResponse(turnCount, hintCount));
+      return NextResponse.json(buildFallbackResponse(turnCount, hintCount, activeProblem));
     }
 
     const genAI = new GoogleGenerativeAI(apiKey);
@@ -103,7 +122,8 @@ export async function POST(req: NextRequest) {
       hintCount,
       clarificationUsed,
       lastMisconception,
-      showSolution
+      showSolution,
+      activeProblem
     );
 
     // Build conversation history for context
@@ -121,7 +141,7 @@ export async function POST(req: NextRequest) {
       rawText = result.response.text();
     } catch (aiError) {
       console.error("Gemini API error:", aiError);
-      return NextResponse.json(buildFallbackResponse(turnCount, hintCount));
+      return NextResponse.json(buildFallbackResponse(turnCount, hintCount, activeProblem));
     }
 
     // Parse the JSON response
@@ -142,10 +162,10 @@ export async function POST(req: NextRequest) {
         try {
           parsed = JSON.parse(jsonMatch[0]);
         } catch {
-          return NextResponse.json(buildFallbackResponse(turnCount, hintCount));
+          return NextResponse.json(buildFallbackResponse(turnCount, hintCount, activeProblem));
         }
       } else {
-        return NextResponse.json(buildFallbackResponse(turnCount, hintCount));
+        return NextResponse.json(buildFallbackResponse(turnCount, hintCount, activeProblem));
       }
     }
 
@@ -153,7 +173,7 @@ export async function POST(req: NextRequest) {
     if (parsed.action === "hint" && hintCount >= 2) {
       parsed.action = "solution";
       parsed.understanding_label = "Getting Started";
-      parsed.solution_table = REFERENCE_ANSWER.iterations;
+      parsed.solution_table = solved.iterations;
     }
 
     // Server-side enforcement: prevent AI from using clarify after it was already used
@@ -163,7 +183,7 @@ export async function POST(req: NextRequest) {
 
     // Attach solution table when revealing solution
     if (parsed.action === "solution" && !parsed.solution_table) {
-      parsed.solution_table = REFERENCE_ANSWER.iterations;
+      parsed.solution_table = solved.iterations;
     }
 
     return NextResponse.json(parsed);

@@ -51,6 +51,14 @@ export interface SessionState {
   lastMisconception?: string;
 }
 
+export interface BinarySearchProblem {
+  id: string;
+  title: string;
+  difficulty: "Standard" | "Edge Case" | "Target Absent" | "Custom";
+  array: number[];
+  target: number;
+}
+
 export interface TutorRequestBody {
   learnerMessage: string;
   turnCount: number;
@@ -59,4 +67,5 @@ export interface TutorRequestBody {
   conversationHistory: ChatMessage[];
   lastMisconception?: string;
   showSolution?: boolean;
+  problem?: BinarySearchProblem;
 }

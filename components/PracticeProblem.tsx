@@ -1,51 +1,42 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { PRACTICE_PROBLEM } from "@/lib/conceptCard";
-import { IterationRow } from "@/lib/types";
+import { PROBLEM_BANK, solveBinarySearch } from "@/lib/conceptCard";
+import { BinarySearchProblem, IterationRow } from "@/lib/types";
 
 interface Props {
+  problem: BinarySearchProblem;
   revealedRows?: IterationRow[];
   isComplete?: boolean;
+  onSelectProblem: (problem: BinarySearchProblem) => void;
+  onRandomProblem: () => void;
 }
 
-function computeBinarySearchTrace(arr: number[], target: number): IterationRow[] {
-  const rows: IterationRow[] = [];
-  let low = 0;
-  let high = arr.length - 1;
-  let iter = 1;
-
-  while (low <= high) {
-    const mid = Math.floor((low + high) / 2);
-    const val = arr[mid];
-    let decision = "";
-    if (val === target) {
-      decision = `Found target ${target} at index ${mid}`;
-      rows.push({ iteration: iter, low, high, mid, array_mid: val, decision });
-      break;
-    } else if (val < target) {
-      decision = `${val} < ${target} → low = ${mid + 1}`;
-      rows.push({ iteration: iter, low, high, mid, array_mid: val, decision });
-      low = mid + 1;
-    } else {
-      decision = `${val} > ${target} → high = ${mid - 1}`;
-      rows.push({ iteration: iter, low, high, mid, array_mid: val, decision });
-      high = mid - 1;
-    }
-    iter++;
-  }
-  return rows;
-}
-
-export default function PracticeProblem({ revealedRows = [], isComplete = false }: Props) {
-  const array = PRACTICE_PROBLEM.array;
+export default function PracticeProblem({
+  problem,
+  revealedRows = [],
+  isComplete = false,
+  onSelectProblem,
+  onRandomProblem,
+}: Props) {
+  const array = problem.array;
   const [mode, setMode] = useState<"guided" | "sandbox">("guided");
-  const [sandboxTarget, setSandboxTarget] = useState<number>(31);
+  const [sandboxTarget, setSandboxTarget] = useState<number>(problem.target);
   const [stepIdx, setStepIdx] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
 
+  // Sync sandbox target when active problem changes
+  useEffect(() => {
+    const syncTimer = setTimeout(() => {
+      setSandboxTarget(problem.target);
+      setStepIdx(0);
+      setIsPlaying(false);
+    }, 0);
+    return () => clearTimeout(syncTimer);
+  }, [problem.id, problem.target]);
+
   const sandboxRows = useMemo(
-    () => computeBinarySearchTrace(array, sandboxTarget),
+    () => solveBinarySearch(array, sandboxTarget).iterations,
     [array, sandboxTarget]
   );
 
@@ -78,8 +69,18 @@ export default function PracticeProblem({ revealedRows = [], isComplete = false 
     setSandboxTarget(targetVal);
   };
 
-  const displayTarget = mode === "sandbox" ? sandboxTarget : PRACTICE_PROBLEM.target;
+  const displayTarget = mode === "sandbox" ? sandboxTarget : problem.target;
   const foundRow = activeRows.find((r) => r.array_mid === displayTarget);
+
+  const sandboxPresets = useMemo(() => {
+    const missing = array[Math.floor(array.length / 2)] + 1;
+    return [
+      { label: `${problem.target} (Active)`, val: problem.target },
+      { label: `${array[0]} (First)`, val: array[0] },
+      { label: `${array[array.length - 1]} (Last)`, val: array[array.length - 1] },
+      { label: `${missing} (Missing)`, val: missing },
+    ];
+  }, [array, problem.target]);
 
   return (
     <div
@@ -93,17 +94,66 @@ export default function PracticeProblem({ revealedRows = [], isComplete = false 
       {/* Header + Apple Segmented Control */}
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <h2
-            className="text-[11px] font-semibold uppercase tracking-widest"
-            style={{ color: "var(--apple-blue)" }}
-          >
-            {mode === "guided" ? "Practice Problem" : "Live Visualizer"}
-          </h2>
-          {isComplete && mode === "guided" && (
-            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#30d158]/15 text-[#1d7a34]">
-              Completed
+          <div>
+            <h2
+              className="text-[11px] font-semibold uppercase tracking-widest"
+              style={{ color: "var(--apple-blue)" }}
+            >
+              {mode === "guided" ? problem.title : "Live Visualizer"}
+            </h2>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span
+              className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+              style={{
+                backgroundColor: "var(--apple-surface)",
+                color: "var(--apple-ink-secondary)",
+                border: "1px solid var(--apple-border)",
+              }}
+            >
+              {problem.difficulty}
             </span>
-          )}
+            {isComplete && mode === "guided" && (
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#30d158]/15 text-[#1d7a34]">
+                Done
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Question Switcher */}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {PROBLEM_BANK.map((item, idx) => {
+            const isActive = item.id === problem.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onSelectProblem(item)}
+                title={item.title}
+                className="text-[11px] font-medium px-2.5 py-1 rounded-full transition-all"
+                style={{
+                  backgroundColor: isActive ? "var(--apple-ink)" : "var(--apple-surface)",
+                  color: isActive ? "var(--apple-bg)" : "var(--apple-ink-secondary)",
+                  border: "1px solid var(--apple-border)",
+                }}
+              >
+                Q{idx + 1}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={onRandomProblem}
+            className="text-[11px] font-medium px-2.5 py-1 rounded-full transition-all hover:opacity-80"
+            style={{
+              backgroundColor: "var(--apple-surface)",
+              color: "var(--apple-blue-link)",
+              border: "1px solid var(--apple-border)",
+            }}
+          >
+            ↻ Random
+          </button>
         </div>
 
         {/* Segmented Control */}
@@ -157,16 +207,11 @@ export default function PracticeProblem({ revealedRows = [], isComplete = false 
       {mode === "sandbox" && (
         <div className="space-y-2">
           <div className="flex flex-wrap gap-1.5">
-            {[
-              { label: "31 (Found)", val: 31 },
-              { label: "3 (First)", val: 3 },
-              { label: "56 (Last)", val: 56 },
-              { label: "25 (Missing)", val: 25 },
-            ].map((preset) => {
+            {sandboxPresets.map((preset) => {
               const active = sandboxTarget === preset.val;
               return (
                 <button
-                  key={preset.val}
+                  key={preset.label}
                   onClick={() => handlePreset(preset.val)}
                   className="text-[11px] font-medium px-2.5 py-1 rounded-full transition-all"
                   style={{
@@ -187,7 +232,7 @@ export default function PracticeProblem({ revealedRows = [], isComplete = false 
       <div>
         <div className="flex items-center justify-between mb-2.5">
           <p className="text-xs font-medium" style={{ color: "var(--apple-ink-secondary)" }}>
-            Sorted array (0–8)
+            Sorted array (0–{array.length - 1})
           </p>
           {currentStep && (
             <span className="text-[11px] font-mono tabular-nums" style={{ color: "var(--apple-blue)" }}>
@@ -381,7 +426,7 @@ export default function PracticeProblem({ revealedRows = [], isComplete = false 
             </div>
             <div className="flex items-center justify-between text-[11px] font-mono">
               <span style={{ color: "var(--apple-ink-secondary)" }}>Linear</span>
-              <span style={{ color: "var(--apple-ink-secondary)" }}>up to 9</span>
+              <span style={{ color: "var(--apple-ink-secondary)" }}>up to {array.length}</span>
             </div>
           </div>
         </div>

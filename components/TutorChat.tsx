@@ -1,21 +1,24 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { SessionState, TutorRequestBody, TutorResponse, IterationRow } from "@/lib/types";
+import { BinarySearchProblem, SessionState, TutorRequestBody, TutorResponse, IterationRow } from "@/lib/types";
+import { PROBLEM_BANK, generateRandomProblem } from "@/lib/conceptCard";
 import ChatMessageComponent from "./ChatMessage";
 import StatusBar from "./StatusBar";
 import UnderstandingSummary from "./UnderstandingSummary";
 import PracticeProblem from "./PracticeProblem";
 
-const WELCOME_MESSAGE = `Welcome! I'm your Binary Search tutor. 👋
+function makeWelcomeMessage(problem: BinarySearchProblem): string {
+  return `Welcome! I'm your Binary Search tutor. 👋
 
 I won't just give you the answer — I'm here to help you discover it yourself.
 
-Look at the practice problem on the right, then explain in your own words how Binary Search would locate the target element 31 in the array.
+Look at the practice problem on the right (${problem.title}), then explain in your own words how Binary Search would locate the target element ${problem.target} in the array [${problem.array.join(", ")}].
 
 Walk me through your reasoning step by step!`;
+}
 
-function makeInitialSession(): SessionState {
+function makeInitialSession(problem: BinarySearchProblem): SessionState {
   return {
     turnCount: 0,
     hintCount: 0,
@@ -24,7 +27,7 @@ function makeInitialSession(): SessionState {
     messages: [
       {
         role: "tutor",
-        content: WELCOME_MESSAGE,
+        content: makeWelcomeMessage(problem),
         timestamp: 0,
       },
     ],
@@ -32,7 +35,8 @@ function makeInitialSession(): SessionState {
 }
 
 export default function TutorChat() {
-  const [session, setSession] = useState<SessionState>(makeInitialSession);
+  const [activeProblem, setActiveProblem] = useState<BinarySearchProblem>(PROBLEM_BANK[0]);
+  const [session, setSession] = useState<SessionState>(() => makeInitialSession(PROBLEM_BANK[0]));
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isProDark, setIsProDark] = useState(false);
@@ -61,14 +65,23 @@ export default function TutorChat() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [session.messages, isLoading]);
 
-  const handleStartNewRun = () => {
-    const fresh = makeInitialSession();
+  const switchProblem = (nextProblem: BinarySearchProblem) => {
+    setActiveProblem(nextProblem);
+    const fresh = makeInitialSession(nextProblem);
     fresh.messages[0].timestamp = Date.now();
     setSession(fresh);
     setSolutionTableMap({});
     setRevealedTraceRows([]);
     setInput("");
     setTimeout(() => textareaRef.current?.focus(), 50);
+  };
+
+  const handleStartNewRun = () => {
+    switchProblem(activeProblem);
+  };
+
+  const handleRandomProblem = () => {
+    switchProblem(generateRandomProblem());
   };
 
   const submitMessage = async (messageText: string, showSolution = false) => {
@@ -100,6 +113,7 @@ export default function TutorChat() {
         conversationHistory: session.messages,
         lastMisconception: session.lastMisconception,
         showSolution,
+        problem: activeProblem,
       };
 
       const res = await fetch("/api/tutor", {
@@ -167,10 +181,11 @@ export default function TutorChat() {
 
   const canSubmit = !session.isRunComplete && !isLoading && session.turnCount < 3 && input.trim().length > 0;
 
+  const firstMid = Math.floor((activeProblem.array.length - 1) / 2);
   const quickStarters = [
-    "Initially low = 0, high = 8. First mid = 4 where a[4] = 23.",
-    "Since 31 > 23, we set low = 5 and keep high = 8.",
-    "Why do we discard the left half when a[mid] < target?",
+    `Initially low = 0, high = ${activeProblem.array.length - 1}. First mid = ${firstMid} where a[${firstMid}] = ${activeProblem.array[firstMid]}.`,
+    `Comparing target ${activeProblem.target} with a[${firstMid}] (${activeProblem.array[firstMid]}).`,
+    `Why do we halve the search range after each comparison?`,
   ];
 
   return (
@@ -217,13 +232,24 @@ export default function TutorChat() {
               </span>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5">
               <p
                 className="hidden md:block text-xs tracking-[-0.01em]"
                 style={{ color: "var(--apple-ink-secondary)" }}
               >
                 Teach, Don&apos;t Tell
               </p>
+              <button
+                type="button"
+                onClick={handleRandomProblem}
+                className="flex items-center gap-1 text-xs font-medium px-3 py-1 rounded-full transition-all hover:opacity-80"
+                style={{
+                  backgroundColor: "var(--apple-blue)",
+                  color: "#ffffff",
+                }}
+              >
+                ↻ New Question
+              </button>
               <button
                 type="button"
                 onClick={toggleProDark}
@@ -268,6 +294,7 @@ export default function TutorChat() {
               key={idx}
               message={msg}
               solutionTable={solutionTableMap[idx]}
+              target={activeProblem.target}
             />
           ))}
 
@@ -396,8 +423,11 @@ export default function TutorChat() {
       >
         <div className="p-5">
           <PracticeProblem
+            problem={activeProblem}
             revealedRows={revealedTraceRows}
             isComplete={session.isRunComplete}
+            onSelectProblem={switchProblem}
+            onRandomProblem={handleRandomProblem}
           />
         </div>
       </aside>

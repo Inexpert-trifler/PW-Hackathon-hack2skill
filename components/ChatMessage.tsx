@@ -5,10 +5,12 @@ import { ChatMessage as ChatMessageType, IterationRow } from "@/lib/types";
 interface Props {
   message: ChatMessageType;
   solutionTable?: IterationRow[];
+  target?: number;
 }
 
-export default function ChatMessage({ message, solutionTable }: Props) {
+export default function ChatMessage({ message, solutionTable, target = 31 }: Props) {
   const isLearner = message.role === "learner";
+  const foundRow = solutionTable?.find((r) => r.array_mid === target);
 
   return (
     <div className={`flex ${isLearner ? "justify-end" : "justify-start"} gap-3 animate-fade-in`}>
@@ -78,7 +80,7 @@ export default function ChatMessage({ message, solutionTable }: Props) {
                     key={row.iteration}
                     style={{
                       borderTop: "1px solid var(--apple-border)",
-                      color: row.array_mid === 31 ? "#30d158" : "var(--apple-ink)",
+                      color: row.array_mid === target ? "#30d158" : "var(--apple-ink)",
                     }}
                   >
                     <td className="py-1.5 pr-3">{row.iteration}</td>
@@ -95,8 +97,14 @@ export default function ChatMessage({ message, solutionTable }: Props) {
                 ))}
               </tbody>
             </table>
-            <p className="text-xs text-[#30d158] mt-2.5 font-medium">
-              ✓ Target 31 found at index 5 · 3 elements inspected
+            <p
+              className={`text-xs mt-2.5 font-medium ${
+                foundRow ? "text-[#30d158]" : "text-[#ff9f0a]"
+              }`}
+            >
+              {foundRow
+                ? `✓ Target ${target} found at index ${foundRow.mid} · ${solutionTable.length} elements inspected`
+                : `✕ Target ${target} not found (-1) · ${solutionTable.length} elements inspected`}
             </p>
           </div>
         )}
