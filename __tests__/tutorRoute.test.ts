@@ -254,6 +254,33 @@ describe("/api/tutor route handler", () => {
     expect(res.status).toBe(400);
   });
 
+  test("returns 400 when JSON body is an array", async () => {
+    const res = await POST(makeRequest("[]", "10.0.0.111"));
+    expect(res.status).toBe(400);
+  });
+
+  test("normalizes non-finite hint counts before applying tutor rules", async () => {
+    mockGenerateContent.mockResolvedValueOnce({
+      response: {
+        text: () => JSON.stringify({ action: "hint", message: "Try again", is_correct: false }),
+      },
+    });
+    const res = await POST(
+      makeRequest(
+        {
+          learnerMessage: "I check mid",
+          turnCount: 2,
+          hintCount: null,
+          clarificationUsed: false,
+          conversationHistory: [],
+        },
+        "10.0.0.112"
+      )
+    );
+    expect(res.status).toBe(200);
+    expect((await res.json()).action).toBe("hint");
+  });
+
   test("parses JSON wrapped in markdown code fences or prose", async () => {
     mockGenerateContent.mockResolvedValueOnce({
       response: {

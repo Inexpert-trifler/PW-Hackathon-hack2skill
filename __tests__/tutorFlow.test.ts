@@ -96,6 +96,21 @@ describe("Problem payload validation", () => {
       })
     ).toBe(false);
   });
+
+  test("rejects problem payloads with missing metadata", () => {
+    expect(
+      isValidSortedProblem({ array: [1, 2, 3], target: 2 })
+    ).toBe(false);
+    expect(
+      isValidSortedProblem({
+        id: "x",
+        title: "",
+        difficulty: "Custom",
+        array: [1, 2, 3],
+        target: 2,
+      })
+    ).toBe(false);
+  });
 });
 
 describe("Turn and hint state machine", () => {
@@ -169,6 +184,20 @@ describe("Server-side response enforcement & fallback", () => {
       { turnCount: 2, hintCount: 1, clarificationUsed: false, showSolution: false, problem: PROBLEM_BANK[0] }
     );
     expect(withHint.understanding_label).toBe("Developing");
+  });
+
+  test("does not allow the model to reveal early or claim an incorrect summary", () => {
+    const earlySolution = enforceTutorResponse(
+      { action: "solution", message: "Full answer", is_correct: false },
+      { turnCount: 1, hintCount: 0, clarificationUsed: false, showSolution: false, problem: PROBLEM_BANK[0] }
+    );
+    expect(earlySolution.action).toBe("hint");
+
+    const falseSummary = enforceTutorResponse(
+      { action: "summary", message: "You got it", is_correct: false },
+      { turnCount: 1, hintCount: 0, clarificationUsed: false, showSolution: false, problem: PROBLEM_BANK[0] }
+    );
+    expect(falseSummary.action).toBe("hint");
   });
 
   test("buildFallbackResponse labels unavailability and attaches solution on turn 3", () => {
@@ -334,6 +363,17 @@ describe("Code Sandbox test suite builder & edge-case prompt context", () => {
   test("ignores invalid/empty custom input cleanly", () => {
     const cases = buildBinarySearchTestCases(PROBLEM_BANK[0], "abc, , ", "NaN");
     expect(cases).toHaveLength(6);
+  });
+
+  test("ignores unsorted and oversized custom arrays", () => {
+    expect(buildBinarySearchTestCases(PROBLEM_BANK[0], "1, 9, 4", "4")).toHaveLength(6);
+    expect(
+      buildBinarySearchTestCases(
+        PROBLEM_BANK[0],
+        Array.from({ length: 21 }, (_, i) => String(i)).join(","),
+        "10"
+      )
+    ).toHaveLength(6);
   });
 
   test("runInSandboxedWorker rejects code exceeding MAX_CODE_CHARS before spawning worker", async () => {

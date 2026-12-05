@@ -25,6 +25,7 @@ export interface SandboxOutcome {
 
 export const WORKER_TIMEOUT_MS = 1500;
 export const MAX_CODE_CHARS = 8000;
+export const MAX_CUSTOM_ARRAY_LENGTH = 20;
 
 /** Builds the deterministic suite of test cases (PDF cases + active problem + optional custom input). */
 export function buildBinarySearchTestCases(
@@ -52,8 +53,17 @@ export function buildBinarySearchTestCases(
     .map((s) => Number(s.trim()))
     .filter((n) => Number.isFinite(n));
   const parsedCustomTarget = Number(customTargetText.trim());
+  const isStrictlySorted = parsedCustomArr.every(
+    (value, index) => index === 0 || value > parsedCustomArr[index - 1]
+  );
 
-  if (customArrayText.trim() && parsedCustomArr.length > 0 && Number.isFinite(parsedCustomTarget)) {
+  if (
+    customArrayText.trim() &&
+    parsedCustomArr.length > 0 &&
+    parsedCustomArr.length <= MAX_CUSTOM_ARRAY_LENGTH &&
+    isStrictlySorted &&
+    Number.isFinite(parsedCustomTarget)
+  ) {
     testCases.push({
       name: "Custom Test Case",
       arr: parsedCustomArr,

@@ -51,6 +51,15 @@ export function isPlainSolutionRequest(message: string): boolean {
 export function isValidSortedProblem(problem: unknown): problem is BinarySearchProblem {
   if (!problem || typeof problem !== "object") return false;
   const p = problem as BinarySearchProblem;
+  if (
+    typeof p.id !== "string" ||
+    p.id.trim().length === 0 ||
+    typeof p.title !== "string" ||
+    p.title.trim().length === 0 ||
+    !["Standard", "Edge Case", "Target Absent", "Custom"].includes(p.difficulty)
+  ) {
+    return false;
+  }
   if (!Array.isArray(p.array) || p.array.length === 0 || p.array.length > MAX_ARRAY_LENGTH) {
     return false;
   }
@@ -119,12 +128,15 @@ function resolveEnforcedAction(
   turnCount: number,
   hintCount: number,
   clarificationUsed: boolean,
-  showSolution: boolean
+  showSolution: boolean,
+  isCorrect: boolean
 ): TutorAction {
   if (showSolution) return "solution";
   let action: TutorAction = VALID_ACTIONS.has(candidate as TutorAction)
     ? (candidate as TutorAction)
     : "hint";
+  if (action === "summary" && !isCorrect) action = "hint";
+  if (action === "solution" && turnCount < 3 && hintCount < 2) action = "hint";
   if (action === "clarify" && (clarificationUsed || turnCount !== 1)) {
     action = "hint";
   }
@@ -155,7 +167,8 @@ export function enforceTutorResponse(
     turnCount,
     hintCount,
     clarificationUsed,
-    showSolution
+    showSolution,
+    raw.is_correct === true
   );
   const message = raw.message.trim();
   const misconception = typeof raw.misconception === "string" ? raw.misconception : undefined;

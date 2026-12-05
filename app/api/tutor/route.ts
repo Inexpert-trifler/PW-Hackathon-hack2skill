@@ -101,7 +101,7 @@ async function parseAndValidateRequest(
     return { ok: false, response: jsonResponse({ error: "Invalid JSON request body" }, 400) };
   }
 
-  if (!body || typeof body !== "object") {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
     return {
       ok: false,
       response: jsonResponse({ error: "Request body must be a JSON object" }, 400),
@@ -119,7 +119,15 @@ async function parseAndValidateRequest(
   const learnerMessage =
     typeof body.learnerMessage === "string" ? body.learnerMessage.slice(0, MAX_MESSAGE_CHARS) : "";
   const history = Array.isArray(body.conversationHistory)
-    ? body.conversationHistory.slice(-MAX_HISTORY_ITEMS)
+    ? body.conversationHistory
+        .filter(
+          (m) =>
+            m &&
+            typeof m === "object" &&
+            (m.role === "learner" || m.role === "tutor") &&
+            typeof m.content === "string"
+        )
+        .slice(-MAX_HISTORY_ITEMS)
     : [];
   const historyText = history
     .map((m) => {
@@ -134,13 +142,16 @@ async function parseAndValidateRequest(
     data: {
       learnerMessage,
       turnCount,
-      hintCount: typeof body.hintCount === "number" ? Math.max(0, body.hintCount) : 0,
+      hintCount:
+        typeof body.hintCount === "number" && Number.isFinite(body.hintCount)
+          ? Math.min(2, Math.max(0, Math.floor(body.hintCount)))
+          : 0,
       clarificationUsed: Boolean(body.clarificationUsed),
       explicitSolutionButton: Boolean(body.showSolution),
       activeProblem: isValidSortedProblem(body.problem) ? body.problem : PROBLEM_BANK[0],
       lastMisconception:
         typeof body.lastMisconception === "string"
-          ? body.lastMisconception.slice(0, 500)
+          ? body.lastMisconception.trim().slice(0, 500)
           : undefined,
       historyText,
     },
