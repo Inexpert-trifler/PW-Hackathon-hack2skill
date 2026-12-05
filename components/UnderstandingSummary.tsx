@@ -15,21 +15,21 @@ const LABEL_CONFIG: Record<
   { color: string; bg: string; border: string; icon: string; desc: string }
 > = {
   "Demonstrated Understanding": {
-    color: "text-[#1d7a34]",
+    color: "text-[#16652b]",
     bg: "bg-[#eefaf0]",
     border: "border-[#bce8c5]",
     icon: "🎯",
     desc: "You solved it without any hints.",
   },
   Developing: {
-    color: "text-[#9a5b00]",
+    color: "text-[#8a4b00]",
     bg: "bg-[#fff8eb]",
     border: "border-[#f5d79b]",
     icon: "📈",
     desc: "You got there with some guidance.",
   },
   "Getting Started": {
-    color: "text-[#c92a2a]",
+    color: "text-[#b42318]",
     bg: "bg-[#fff0f0]",
     border: "border-[#f5bcbc]",
     icon: "🌱",
@@ -99,7 +99,7 @@ const UnderstandingSummary = memo(function UnderstandingSummary({
             </div>
           </div>
           {label === "Demonstrated Understanding" && (
-            <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#1d7a34] text-white">
+            <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#16652b] text-white">
               Mastered
             </span>
           )}

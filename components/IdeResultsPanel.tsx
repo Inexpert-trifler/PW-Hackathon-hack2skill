@@ -62,7 +62,7 @@ const IdeResultsPanel = memo(function IdeResultsPanel({
             className="text-xs font-semibold px-3 py-1 rounded-full animate-pop-in"
             style={{
               backgroundColor:
-                passedCount === results.length ? "#1d7a34" : "rgba(154, 91, 0, 0.16)",
+                passedCount === results.length ? "#16652b" : "rgba(138, 75, 0, 0.16)",
               color: passedCount === results.length ? "#ffffff" : "var(--apple-warning)",
             }}
           >

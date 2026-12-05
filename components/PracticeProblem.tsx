@@ -170,10 +170,20 @@ const PracticeProblem = memo(function PracticeProblem({
           <button
             type="button"
             role="tab"
+            id="tab-mode-guided"
             aria-selected={mode === "guided"}
+            aria-controls="panel-problem-visualizer"
+            tabIndex={mode === "guided" ? 0 : -1}
             onClick={() => handleModeChange("guided")}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowRight" || e.key === "End") {
+                e.preventDefault();
+                handleModeChange("sandbox");
+                document.getElementById("tab-mode-sandbox")?.focus();
+              }
+            }}
             className={`py-1.5 rounded-full transition-all duration-150 ${
-              mode === "guided" ? "shadow-xs font-semibold" : "opacity-80 hover:opacity-100"
+              mode === "guided" ? "shadow-xs font-semibold" : "opacity-85 hover:opacity-100"
             }`}
             style={{
               backgroundColor: mode === "guided" ? "var(--apple-bg)" : "transparent",
@@ -185,10 +195,20 @@ const PracticeProblem = memo(function PracticeProblem({
           <button
             type="button"
             role="tab"
+            id="tab-mode-sandbox"
             aria-selected={mode === "sandbox"}
+            aria-controls="panel-problem-visualizer"
+            tabIndex={mode === "sandbox" ? 0 : -1}
             onClick={() => handleModeChange("sandbox")}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowLeft" || e.key === "Home") {
+                e.preventDefault();
+                handleModeChange("guided");
+                document.getElementById("tab-mode-guided")?.focus();
+              }
+            }}
             className={`py-1.5 rounded-full transition-all duration-150 ${
-              mode === "sandbox" ? "shadow-xs font-semibold" : "opacity-80 hover:opacity-100"
+              mode === "sandbox" ? "shadow-xs font-semibold" : "opacity-85 hover:opacity-100"
             }`}
             style={{
               backgroundColor: mode === "sandbox" ? "var(--apple-bg)" : "transparent",
@@ -206,41 +226,48 @@ const PracticeProblem = memo(function PracticeProblem({
         </p>
       </div>
 
-      {mode === "sandbox" && (
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Sandbox target presets">
-          {sandboxPresets.map((preset) => {
-            const active = sandboxTarget === preset.val;
-            return (
-              <button
-                key={preset.label}
-                type="button"
-                onClick={() => handlePreset(preset.val)}
-                aria-pressed={active}
-                className={`text-[11px] font-medium px-2.5 py-1 rounded-full transition-all ${
-                  active ? "apple-btn-primary" : "apple-btn-pill"
-                }`}
-              >
-                {preset.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      <div
+        id="panel-problem-visualizer"
+        role="tabpanel"
+        aria-labelledby={mode === "guided" ? "tab-mode-guided" : "tab-mode-sandbox"}
+        className="space-y-3.5"
+      >
+        {mode === "sandbox" && (
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Sandbox target presets">
+            {sandboxPresets.map((preset) => {
+              const active = sandboxTarget === preset.val;
+              return (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => handlePreset(preset.val)}
+                  aria-pressed={active}
+                  className={`text-[11px] font-medium px-2.5 py-1 rounded-full transition-all ${
+                    active ? "apple-btn-primary" : "apple-btn-pill"
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
-      <ArrayVisualizer
-        array={array}
-        displayTarget={displayTarget}
-        activeRows={activeRows}
-        revealedRows={revealedRows}
-        currentStep={currentStep}
-        foundRow={foundRow}
-        clampedStep={clampedStep}
-        isPlaying={isPlaying}
-        mode={mode}
-        onPrev={handlePrev}
-        onTogglePlay={handleTogglePlay}
-        onNext={handleNext}
-      />
+        <ArrayVisualizer
+          array={array}
+          displayTarget={displayTarget}
+          activeRows={activeRows}
+          revealedRows={revealedRows}
+          currentStep={currentStep}
+          foundRow={foundRow}
+          clampedStep={clampedStep}
+          isPlaying={isPlaying}
+          mode={mode}
+          onPrev={handlePrev}
+          onTogglePlay={handleTogglePlay}
+          onNext={handleNext}
+        />
+      </div>
 
       <ReferencePanel
         displayTarget={displayTarget}

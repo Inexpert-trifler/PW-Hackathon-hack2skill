@@ -61,8 +61,18 @@ const ReferencePanel = memo(function ReferencePanel({
           <button
             type="button"
             role="tab"
+            id="tab-ref-checklist"
             aria-selected={refTab === "checklist"}
+            aria-controls="panel-ref-content"
+            tabIndex={refTab === "checklist" ? 0 : -1}
             onClick={() => setRefTab("checklist")}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowRight" || e.key === "End") {
+                e.preventDefault();
+                setRefTab("formulas");
+                document.getElementById("tab-ref-formulas")?.focus();
+              }
+            }}
             className="text-[11px] font-semibold px-2.5 py-1 rounded-full transition-all"
             style={{
               backgroundColor: refTab === "checklist" ? "var(--apple-surface)" : "transparent",
@@ -74,8 +84,18 @@ const ReferencePanel = memo(function ReferencePanel({
           <button
             type="button"
             role="tab"
+            id="tab-ref-formulas"
             aria-selected={refTab === "formulas"}
+            aria-controls="panel-ref-content"
+            tabIndex={refTab === "formulas" ? 0 : -1}
             onClick={() => setRefTab("formulas")}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowLeft" || e.key === "Home") {
+                e.preventDefault();
+                setRefTab("checklist");
+                document.getElementById("tab-ref-checklist")?.focus();
+              }
+            }}
             className="text-[11px] font-semibold px-2.5 py-1 rounded-full transition-all"
             style={{
               backgroundColor: refTab === "formulas" ? "var(--apple-surface)" : "transparent",
@@ -86,33 +106,39 @@ const ReferencePanel = memo(function ReferencePanel({
           </button>
         </div>
 
-        {refTab === "checklist" ? (
-          <ol
-            className="text-[11px] space-y-1 list-decimal list-inside leading-relaxed"
-            style={{ color: "var(--apple-ink-secondary)" }}
-          >
-            <li>
-              Initial <code style={{ color: "var(--apple-blue-link)" }}>low</code> &amp;{" "}
-              <code style={{ color: "var(--apple-blue-link)" }}>high</code>
-            </li>
-            <li>
-              <code style={{ color: "var(--apple-blue-link)" }}>mid</code> &amp;{" "}
-              <code style={{ color: "var(--apple-blue-link)" }}>array[mid]</code> per step
-            </li>
-            <li>
-              How <code style={{ color: "var(--apple-blue-link)" }}>low</code> /{" "}
-              <code style={{ color: "var(--apple-blue-link)" }}>high</code> updates
-            </li>
-            <li>Final result &amp; total elements inspected</li>
-          </ol>
-        ) : (
-          <div className="bg-[#1d1d1f] text-[#f5f5f7] rounded-2xl p-3.5 space-y-1 border border-white/10">
-            <code className="block text-[11px] text-[#30d158]">mid = floor((low + high) / 2)</code>
-            <code className="block text-[11px] text-[#ffd60a]">if a[mid] &lt; target → low = mid + 1</code>
-            <code className="block text-[11px] text-[#ff6961]">if a[mid] &gt; target → high = mid - 1</code>
-            <code className="block text-[11px] text-[#64d2ff]">stop when low &gt; high</code>
-          </div>
-        )}
+        <div
+          id="panel-ref-content"
+          role="tabpanel"
+          aria-labelledby={refTab === "checklist" ? "tab-ref-checklist" : "tab-ref-formulas"}
+        >
+          {refTab === "checklist" ? (
+            <ol
+              className="text-[11px] space-y-1 list-decimal list-inside leading-relaxed"
+              style={{ color: "var(--apple-ink-secondary)" }}
+            >
+              <li>
+                Initial <code style={{ color: "var(--apple-blue-link)" }}>low</code> &amp;{" "}
+                <code style={{ color: "var(--apple-blue-link)" }}>high</code>
+              </li>
+              <li>
+                <code style={{ color: "var(--apple-blue-link)" }}>mid</code> &amp;{" "}
+                <code style={{ color: "var(--apple-blue-link)" }}>array[mid]</code> per step
+              </li>
+              <li>
+                How <code style={{ color: "var(--apple-blue-link)" }}>low</code> /{" "}
+                <code style={{ color: "var(--apple-blue-link)" }}>high</code> updates
+              </li>
+              <li>Final result &amp; total elements inspected</li>
+            </ol>
+          ) : (
+            <div className="bg-[#1d1d1f] text-[#f5f5f7] rounded-2xl p-3.5 space-y-1 border border-white/10">
+              <code className="block text-[11px] text-[#4cd964]">mid = floor((low + high) / 2)</code>
+              <code className="block text-[11px] text-[#ffd60a]">if a[mid] &lt; target → low = mid + 1</code>
+              <code className="block text-[11px] text-[#ff7b72]">if a[mid] &gt; target → high = mid - 1</code>
+              <code className="block text-[11px] text-[#64d2ff]">stop when low &gt; high</code>
+            </div>
+          )}
+        </div>
       </div>
     </>
   );

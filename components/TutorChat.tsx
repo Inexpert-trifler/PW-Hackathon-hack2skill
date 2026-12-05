@@ -66,6 +66,11 @@ export default function TutorChat() {
       className="flex flex-col h-screen overflow-hidden transition-colors duration-200"
       style={{ backgroundColor: "var(--apple-bg)", color: "var(--apple-ink)" }}
     >
+      <div
+        aria-hidden={isGuideOpen || undefined}
+        inert={isGuideOpen || undefined}
+        className="flex flex-col flex-1 min-h-0 overflow-hidden"
+      >
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-1.5 focus:rounded-full focus:text-xs focus:font-semibold"
@@ -84,9 +89,21 @@ export default function TutorChat() {
       />
 
       {activeView === "ide" ? (
-        <CodingIde problem={activeProblem} />
+        <div
+          id="panel-ide"
+          role="tabpanel"
+          aria-labelledby="tab-ide"
+          className="flex-1 flex min-h-0 overflow-hidden"
+        >
+          <CodingIde problem={activeProblem} />
+        </div>
       ) : (
-        <div className="flex flex-col md:flex-row flex-1 min-h-0 overflow-hidden">
+        <div
+          id="panel-tutor"
+          role="tabpanel"
+          aria-labelledby="tab-tutor"
+          className="flex flex-col md:flex-row flex-1 min-h-0 overflow-hidden"
+        >
           <main
             id="main-content"
             aria-label="Tutoring conversation"
@@ -209,6 +226,7 @@ export default function TutorChat() {
           </aside>
         </div>
       )}
+      </div>
 
       {isGuideOpen && (
         <ConceptOverviewModal isOpen={isGuideOpen} onClose={handleCloseGuide} />

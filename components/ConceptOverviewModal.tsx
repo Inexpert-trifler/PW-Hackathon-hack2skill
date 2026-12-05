@@ -9,6 +9,7 @@ interface Props {
 
 /** Accessible modal displaying Binary Search halving and O(log n) vs O(n) diagrams. */
 export default function ConceptOverviewModal({ isOpen, onClose }: Props) {
+  const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
@@ -20,6 +21,22 @@ export default function ConceptOverviewModal({ isOpen, onClose }: Props) {
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         onClose();
+        return;
+      }
+      if (e.key === "Tab" && dialogRef.current) {
+        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener("keydown", handleKey);
@@ -37,16 +54,13 @@ export default function ConceptOverviewModal({ isOpen, onClose }: Props) {
       aria-modal="true"
       aria-labelledby="visual-guide-title"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-md animate-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-md animate-fade-in"
     >
       <div
+        ref={dialogRef}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-3xl max-h-[88vh] overflow-y-auto rounded-[28px] p-6 sm:p-8 space-y-6 animate-pop-in shadow-2xl"
-        style={{
-          backgroundColor: "var(--apple-bg)",
-          color: "var(--apple-ink)",
-          border: "1px solid var(--apple-border)",
-        }}
+        className="apple-card w-full max-w-3xl max-h-[88vh] overflow-y-auto rounded-[28px] p-6 sm:p-8 space-y-6 animate-pop-in shadow-2xl"
+        style={{ color: "var(--apple-ink)" }}
       >
         <div className="flex items-start justify-between gap-4">
           <div>

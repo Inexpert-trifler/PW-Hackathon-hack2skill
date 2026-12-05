@@ -192,7 +192,7 @@ export default function CodingIde({ problem }: Props) {
               disabled={isRunning}
               onClick={runTests}
               className="text-xs font-semibold px-4 py-1.5 rounded-full text-white transition-all active:scale-[0.98] disabled:opacity-50"
-              style={{ backgroundColor: "#1d7a34" }}
+              style={{ backgroundColor: "#16652b" }}
             >
               {isRunning ? "Running..." : "▶ Run Tests (⌘↵)"}
             </button>

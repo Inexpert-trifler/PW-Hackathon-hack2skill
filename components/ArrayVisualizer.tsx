@@ -66,17 +66,30 @@ const ArrayVisualizer = memo(function ArrayVisualizer({
               : false;
             const wasInspected = !currentStep && inspectedSet.has(idx);
 
+            const cellLabelParts = [`Index ${idx}, value ${val}`];
+            if (isLow) cellLabelParts.push("low pointer");
+            if (isMid) cellLabelParts.push("mid pointer");
+            if (isHigh) cellLabelParts.push("high pointer");
+            if (isFound) cellLabelParts.push("target found");
+            else if (isOutOfRange) cellLabelParts.push("outside active search window");
+
             return (
-              <div key={idx} role="listitem" className="flex flex-col items-center gap-1">
+              <div
+                key={idx}
+                role="listitem"
+                aria-label={cellLabelParts.join(", ")}
+                className="flex flex-col items-center gap-1"
+              >
                 <div
+                  aria-hidden="true"
                   className={`flex flex-col items-center rounded-xl px-2.5 py-1.5 min-w-[2.4rem] transition-all duration-300 tabular-nums ${
-                    isOutOfRange ? "opacity-45 scale-95" : "opacity-100"
+                    isOutOfRange ? "opacity-55 scale-95" : "opacity-100"
                   } ${isMid && !isFound ? "animate-glow-pulse scale-105" : ""} ${
                     isFound ? "scale-105" : ""
                   }`}
                   style={{
                     backgroundColor: isFound
-                      ? "#1d7a34"
+                      ? "#16652b"
                       : isMid || wasInspected
                       ? "var(--apple-blue)"
                       : "var(--apple-surface)",
@@ -92,7 +105,7 @@ const ArrayVisualizer = memo(function ArrayVisualizer({
                     style={{
                       color:
                         isFound || isMid || wasInspected
-                          ? "rgba(255,255,255,0.9)"
+                          ? "rgba(255,255,255,0.92)"
                           : "var(--apple-ink-tertiary)",
                     }}
                   >
@@ -101,13 +114,13 @@ const ArrayVisualizer = memo(function ArrayVisualizer({
                   <span className="text-sm font-mono font-semibold">{val}</span>
                 </div>
 
-                {/* Live pointer badges */}
-                <div className="h-4 flex items-center gap-0.5 text-[9px] font-mono font-bold">
+                {/* Live pointer badges (decorative; announced via parent cell aria-label) */}
+                <div aria-hidden="true" className="h-4 flex items-center gap-0.5 text-[9px] font-mono font-bold">
                   {isLow && (
                     <span
                       className="px-1 rounded"
                       style={{
-                        backgroundColor: "rgba(154, 91, 0, 0.14)",
+                        backgroundColor: "rgba(138, 75, 0, 0.14)",
                         color: "var(--apple-warning)",
                       }}
                     >
@@ -117,7 +130,7 @@ const ArrayVisualizer = memo(function ArrayVisualizer({
                   {isMid && (
                     <span
                       className="px-1 rounded text-white"
-                      style={{ backgroundColor: isFound ? "#1d7a34" : "var(--apple-blue)" }}
+                      style={{ backgroundColor: isFound ? "#16652b" : "var(--apple-blue)" }}
                     >
                       M
                     </span>
@@ -172,51 +185,46 @@ const ArrayVisualizer = memo(function ArrayVisualizer({
 
       {/* Interactive Stepper Controls */}
       {activeRows.length > 0 && (
-        <div
-          className="rounded-2xl p-3 space-y-2"
-          style={{
-            backgroundColor: "var(--apple-surface)",
-            border: "1px solid var(--apple-border)",
-          }}
-        >
+        <div className="apple-surface-card rounded-2xl p-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
+                aria-label="Previous Binary Search step"
                 onClick={onPrev}
                 disabled={clampedStep === 0}
-                className="px-2.5 py-1 rounded-full text-xs font-medium disabled:opacity-35 transition-opacity"
-                style={{
-                  backgroundColor: "var(--apple-bg)",
-                  color: "var(--apple-ink)",
-                  border: "1px solid var(--apple-border)",
-                }}
+                className="apple-card px-2.5 py-1 rounded-full text-xs font-medium disabled:opacity-40 transition-opacity"
+                style={{ color: "var(--apple-ink)" }}
               >
                 Prev
               </button>
               <button
                 type="button"
+                aria-label={
+                  isPlaying
+                    ? "Pause simulation"
+                    : clampedStep >= activeRows.length - 1
+                    ? "Replay simulation"
+                    : "Play simulation"
+                }
                 onClick={onTogglePlay}
-                className="px-3 py-1 rounded-full text-xs font-semibold text-white transition-all"
-                style={{ backgroundColor: "var(--apple-blue)" }}
+                className="apple-btn-primary px-3 py-1 rounded-full text-xs font-semibold transition-all"
               >
                 {isPlaying ? "Pause" : clampedStep >= activeRows.length - 1 ? "Replay" : "Play"}
               </button>
               <button
                 type="button"
+                aria-label="Next Binary Search step"
                 onClick={onNext}
                 disabled={clampedStep >= activeRows.length - 1}
-                className="px-2.5 py-1 rounded-full text-xs font-medium disabled:opacity-35 transition-opacity"
-                style={{
-                  backgroundColor: "var(--apple-bg)",
-                  color: "var(--apple-ink)",
-                  border: "1px solid var(--apple-border)",
-                }}
+                className="apple-card px-2.5 py-1 rounded-full text-xs font-medium disabled:opacity-40 transition-opacity"
+                style={{ color: "var(--apple-ink)" }}
               >
                 Next
               </button>
             </div>
             <span
+              aria-live="polite"
               className="text-[11px] font-mono tabular-nums"
               style={{ color: "var(--apple-ink-secondary)" }}
             >
@@ -225,7 +233,7 @@ const ArrayVisualizer = memo(function ArrayVisualizer({
           </div>
 
           {currentStep && (
-            <p className="text-xs font-medium leading-snug" style={{ color: "var(--apple-ink)" }}>
+            <p aria-live="polite" className="text-xs font-medium leading-snug" style={{ color: "var(--apple-ink)" }}>
               <span className="font-mono" style={{ color: "var(--apple-blue-link)" }}>
                 a[{currentStep.mid}] = {currentStep.array_mid}
               </span>{" "}

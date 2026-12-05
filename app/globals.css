@@ -6,17 +6,17 @@
   --apple-surface: #f5f5f7;
   --apple-surface-elevated: #fbfbfd;
   --apple-ink: #1d1d1f;
-  --apple-ink-secondary: #515154;
-  --apple-ink-tertiary: #6e6e73;
-  --apple-blue: #0071e3;
-  --apple-blue-hover: #0077ed;
-  --apple-blue-link: #0066cc;
-  --apple-success: #1d7a34;
-  --apple-warning: #9a5b00;
-  --apple-danger: #c92a2a;
-  --apple-border: rgba(0, 0, 0, 0.08);
-  --apple-border-strong: #d2d2d7;
-  --scrollbar-thumb: #c7c7cc;
+  --apple-ink-secondary: #48484a;
+  --apple-ink-tertiary: #59595e;
+  --apple-blue: #0066cc;
+  --apple-blue-hover: #005bb5;
+  --apple-blue-link: #005bb5;
+  --apple-success: #16652b;
+  --apple-warning: #8a4b00;
+  --apple-danger: #b42318;
+  --apple-border: rgba(0, 0, 0, 0.12);
+  --apple-border-strong: #8e8e93;
+  --scrollbar-thumb: #8e8e93;
   --scrollbar-track: transparent;
   accent-color: var(--apple-blue);
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
@@ -28,17 +28,17 @@ html.pro-dark {
   --apple-surface: #1d1d1f;
   --apple-surface-elevated: #121214;
   --apple-ink: #f5f5f7;
-  --apple-ink-secondary: #b0b0b5;
-  --apple-ink-tertiary: #8e8e93;
-  --apple-blue: #2997ff;
-  --apple-blue-hover: #40a3ff;
-  --apple-blue-link: #40a3ff;
-  --apple-success: #30d158;
+  --apple-ink-secondary: #c7c7cc;
+  --apple-ink-tertiary: #aeaeb2;
+  --apple-blue: #0066cc;
+  --apple-blue-hover: #0077ed;
+  --apple-blue-link: #5eb0ff;
+  --apple-success: #4cd964;
   --apple-warning: #ffd60a;
-  --apple-danger: #ff6961;
-  --apple-border: rgba(255, 255, 255, 0.14);
-  --apple-border-strong: #424245;
-  --scrollbar-thumb: #48484a;
+  --apple-danger: #ff7b72;
+  --apple-border: rgba(255, 255, 255, 0.16);
+  --apple-border-strong: #636366;
+  --scrollbar-thumb: #636366;
 }
 
 body {
@@ -199,8 +199,17 @@ html.pro-dark .apple-glass {
   }
 }
 
-/* Focus ring consistency */
+/* Focus ring consistency & Windows High Contrast support */
 *:focus-visible {
-  outline: 2px solid var(--apple-blue);
+  outline: 2px solid var(--apple-blue-link);
   outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .apple-card,
+  .apple-surface-card,
+  .apple-btn-pill,
+  .apple-btn-primary {
+    border: 1px solid ButtonText;
+  }
 }
