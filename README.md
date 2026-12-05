@@ -25,7 +25,7 @@
 | AI Model | Google Gemini 3.5 Flash Lite (`@google/generative-ai`) | Fast, free-tier compatible, structured JSON output (`responseMimeType: "application/json"`) |
 | Backend Proxy | Next.js Route Handler (`/api/tutor`) | Keeps `GEMINI_API_KEY` strictly on the server; enforces turn/hint/label rules |
 | Code Sandbox | Browser Web Worker (`Blob` + `1500ms` timeout) | Isolates learner JS from DOM, `fetch`, `localStorage`, and server |
-| Testing | Jest + `ts-jest` + `jsdom` | 79 automated unit, API route, and React component tests (`~85%` line coverage) |
+| Testing | Jest + `ts-jest` + `jsdom` | 80 automated unit, API route, and React component tests (`90.95%` line coverage) |
 
 ---
 
@@ -62,6 +62,21 @@ npm test
 npm run test:coverage
 npm run lint
 npm run build
+```
+
+### 5. Deploy to Google Cloud Run or Vercel
+
+```bash
+# Google Cloud Run (uses included multi-stage non-root Dockerfile)
+gcloud run deploy ai-learning-companion \
+  --source . \
+  --platform managed \
+  --region asia-south1 \
+  --allow-unauthenticated \
+  --set-env-vars GEMINI_API_KEY=your_gemini_api_key_here
+
+# Or Vercel
+npx vercel
 ```
 
 ---

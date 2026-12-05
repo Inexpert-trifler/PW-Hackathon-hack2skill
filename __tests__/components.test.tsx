@@ -209,12 +209,37 @@ describe("PracticeProblem, ArrayVisualizer & ReferencePanel", () => {
     });
     expect(container.textContent).toContain("Iter 2/3");
 
-    // Toggle reference tab to Key Formulas
+    // Toggle reference tab to Key Formulas and back via keyboard
     const formulasTab = document.getElementById("tab-ref-formulas") as HTMLButtonElement;
     act(() => {
       formulasTab.click();
     });
     expect(container.textContent).toContain("mid = floor((low + high) / 2)");
+    act(() => {
+      formulasTab.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    });
+    expect(container.textContent).toContain("Initial low & high");
+
+    // Step backwards, toggle Play, and switch presets
+    const prevBtn = container.querySelector('button[aria-label="Previous Binary Search step"]') as HTMLButtonElement;
+    act(() => {
+      prevBtn.click();
+    });
+    expect(container.textContent).toContain("Iter 1/3");
+
+    const playBtn = container.querySelector('button[aria-label="Play simulation"]') as HTMLButtonElement;
+    act(() => {
+      playBtn.click();
+    });
+    expect(container.querySelector('button[aria-label="Pause simulation"]')).toBeTruthy();
+
+    const presetBtn = Array.from(container.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("(First)")
+    ) as HTMLButtonElement;
+    act(() => {
+      presetBtn.click();
+    });
+    expect(container.textContent).toContain("Found @ 0");
 
     // Select Q2
     const q2Btn = Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "Q2");
@@ -226,7 +251,7 @@ describe("PracticeProblem, ArrayVisualizer & ReferencePanel", () => {
 });
 
 describe("HeaderNav & ConceptOverviewModal", () => {
-  test("HeaderNav supports ArrowRight keyboard navigation between Tutor and Code IDE tabs", () => {
+  test("HeaderNav supports ArrowRight, ArrowLeft, Home, End keyboard navigation", () => {
     const onSelectView = jest.fn();
     render(
       <HeaderNav
@@ -242,14 +267,37 @@ describe("HeaderNav & ConceptOverviewModal", () => {
     const tutorTab = document.getElementById("tab-tutor") as HTMLButtonElement;
     act(() => {
       tutorTab.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+      tutorTab.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+      tutorTab.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
     });
-    expect(onSelectView).toHaveBeenCalledWith("ide");
+    expect(onSelectView).toHaveBeenNthCalledWith(1, "ide");
+    expect(onSelectView).toHaveBeenNthCalledWith(2, "ide");
+    expect(onSelectView).toHaveBeenNthCalledWith(3, "tutor");
   });
 
-  test("ConceptOverviewModal closes on Escape key", () => {
+  test("ConceptOverviewModal traps Tab / Shift+Tab focus and closes on Escape key", () => {
     const onClose = jest.fn();
     render(<ConceptOverviewModal isOpen={true} onClose={onClose} />);
-    expect(container.querySelector('[role="dialog"]')).toBeTruthy();
+    const dialog = container.querySelector('[role="dialog"]') as HTMLElement;
+    expect(dialog).toBeTruthy();
+
+    const buttons = dialog.querySelectorAll<HTMLButtonElement>("button");
+    const firstBtn = buttons[0];
+    const lastBtn = buttons[buttons.length - 1];
+
+    // Shift+Tab on first button wraps to last button
+    act(() => {
+      firstBtn.focus();
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true }));
+    });
+    expect(document.activeElement).toBe(lastBtn);
+
+    // Tab on last button wraps to first button
+    act(() => {
+      lastBtn.focus();
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: false }));
+    });
+    expect(document.activeElement).toBe(firstBtn);
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
@@ -418,9 +466,63 @@ describe("CodingIde & IdeResultsPanel", () => {
     expect(container.textContent).toContain("All Passed ✓");
     expect(container.textContent).toContain("iter 1");
 
+    // Test Reset button clears results
+    const resetBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "Reset"
+    ) as HTMLButtonElement;
+    act(() => {
+      resetBtn.click();
+    });
+    expect(container.textContent).toContain("Ready to run 6+ test cases");
+
+    // Test Tab indentation and Cmd+Enter shortcut
+    act(() => {
+      editor.selectionStart = 0;
+      editor.selectionEnd = 0;
+      editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+    });
+    expect(editor.value.startsWith("  ")).toBe(true);
+
     global.Worker = origWorker;
     URL.createObjectURL = origCreateUrl;
     URL.revokeObjectURL = origRevokeUrl;
+  });
+
+  test("TutorChat handles hint -> clarify -> summary progression cleanly", async () => {
+    const fetchMock = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ action: "clarify", message: "Which array index?", is_correct: false }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ action: "hint", message: "Try mid = floor((0+8)/2).", is_correct: false }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          action: "summary",
+          message: "Great job!",
+          is_correct: true,
+          understanding_label: "Developing",
+          next_step: "Practice boundary cases.",
+        }),
+      });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    render(<TutorChat />);
+    const submitBtn = container.querySelector('button[type="submit"]') as HTMLButtonElement;
+
+    for (let i = 0; i < 3; i++) {
+      await act(async () => {
+        submitBtn.click();
+      });
+    }
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(container.textContent).toContain("Developing");
+    expect(container.textContent).toContain("Clarification used");
   });
 });
 
