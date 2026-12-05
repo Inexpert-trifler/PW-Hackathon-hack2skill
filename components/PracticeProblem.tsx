@@ -4,6 +4,7 @@ import { memo, useState, useEffect, useMemo, useCallback } from "react";
 import { PROBLEM_BANK, solveBinarySearch } from "@/lib/conceptCard";
 import { BinarySearchProblem, IterationRow } from "@/lib/types";
 import ArrayVisualizer from "./ArrayVisualizer";
+import ReferencePanel from "./ReferencePanel";
 
 interface Props {
   problem: BinarySearchProblem;
@@ -27,7 +28,6 @@ const PracticeProblem = memo(function PracticeProblem({
 }: Props) {
   const array = problem.array;
   const [mode, setMode] = useState<"guided" | "sandbox">("guided");
-  const [refTab, setRefTab] = useState<"checklist" | "formulas">("checklist");
   const [sandboxTarget, setSandboxTarget] = useState<number>(problem.target);
   const [stepIdx, setStepIdx] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
@@ -41,7 +41,6 @@ const PracticeProblem = memo(function PracticeProblem({
   const clampedStep = activeRows.length > 0 ? Math.min(stepIdx, activeRows.length - 1) : 0;
   const currentStep = activeRows.length > 0 ? activeRows[clampedStep] : null;
 
-  // Auto-play interval that stops cleanly upon reaching the final step.
   useEffect(() => {
     if (!isPlaying || activeRows.length === 0) return;
     const timer = setInterval(() => {
@@ -104,15 +103,7 @@ const PracticeProblem = memo(function PracticeProblem({
   }, [array, problem.target]);
 
   return (
-    <div
-      className="rounded-[20px] p-4 space-y-3.5 md:sticky md:top-3 transition-colors duration-200"
-      style={{
-        backgroundColor: "var(--apple-bg)",
-        border: "1px solid var(--apple-border)",
-        boxShadow: "0 4px 24px rgba(0, 0, 0, 0.05)",
-      }}
-    >
-      {/* Header + Problem Switcher + Mode Tabs */}
+    <div className="apple-card rounded-[20px] p-4 space-y-3.5 md:sticky md:top-3 transition-colors duration-200 shadow-[0_4px_24px_rgba(0,0,0,0.05)]">
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h2
@@ -123,22 +114,15 @@ const PracticeProblem = memo(function PracticeProblem({
           </h2>
           <div className="flex items-center gap-1.5">
             <span
-              className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
-              style={{
-                backgroundColor: "var(--apple-surface)",
-                color: "var(--apple-ink-secondary)",
-                border: "1px solid var(--apple-border)",
-              }}
+              className="apple-surface-card text-[10px] font-semibold px-2 py-0.5 rounded-full"
+              style={{ color: "var(--apple-ink-secondary)" }}
             >
               {problem.difficulty}
             </span>
             {isComplete && mode === "guided" && (
               <span
                 className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
-                style={{
-                  backgroundColor: "rgba(48, 209, 88, 0.18)",
-                  color: "var(--apple-success)",
-                }}
+                style={{ backgroundColor: "rgba(48, 209, 88, 0.18)", color: "var(--apple-success)" }}
               >
                 Done
               </span>
@@ -157,11 +141,10 @@ const PracticeProblem = memo(function PracticeProblem({
                 onClick={() => onSelectProblem(item)}
                 title={item.title}
                 aria-pressed={isActive}
-                className="text-[11px] font-medium px-2.5 py-1 rounded-full transition-all"
+                className="text-[11px] font-medium px-2.5 py-1 rounded-full transition-all border border-black/[0.08]"
                 style={{
                   backgroundColor: isActive ? "var(--apple-ink)" : "var(--apple-surface)",
                   color: isActive ? "var(--apple-bg)" : "var(--apple-ink-secondary)",
-                  border: "1px solid var(--apple-border)",
                 }}
               >
                 Q{idx + 1}
@@ -171,12 +154,8 @@ const PracticeProblem = memo(function PracticeProblem({
           <button
             type="button"
             onClick={onRandomProblem}
-            className="text-[11px] font-medium px-2.5 py-1 rounded-full transition-all hover:opacity-80"
-            style={{
-              backgroundColor: "var(--apple-surface)",
-              color: "var(--apple-blue-link)",
-              border: "1px solid var(--apple-border)",
-            }}
+            className="apple-btn-pill text-[11px] font-medium px-2.5 py-1 rounded-full transition-all hover:opacity-80"
+            style={{ color: "var(--apple-blue-link)" }}
           >
             ↻ Random
           </button>
@@ -186,11 +165,7 @@ const PracticeProblem = memo(function PracticeProblem({
         <div
           role="tablist"
           aria-label="Problem mode"
-          className="grid grid-cols-2 p-1 rounded-full text-xs font-medium"
-          style={{
-            backgroundColor: "var(--apple-surface)",
-            border: "1px solid var(--apple-border)",
-          }}
+          className="apple-surface-card grid grid-cols-2 p-1 rounded-full text-xs font-medium"
         >
           <button
             type="button"
@@ -231,7 +206,6 @@ const PracticeProblem = memo(function PracticeProblem({
         </p>
       </div>
 
-      {/* Sandbox target presets */}
       {mode === "sandbox" && (
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Sandbox target presets">
           {sandboxPresets.map((preset) => {
@@ -242,12 +216,9 @@ const PracticeProblem = memo(function PracticeProblem({
                 type="button"
                 onClick={() => handlePreset(preset.val)}
                 aria-pressed={active}
-                className="text-[11px] font-medium px-2.5 py-1 rounded-full transition-all"
-                style={{
-                  backgroundColor: active ? "var(--apple-blue)" : "var(--apple-surface)",
-                  color: active ? "#ffffff" : "var(--apple-ink)",
-                  border: "1px solid var(--apple-border)",
-                }}
+                className={`text-[11px] font-medium px-2.5 py-1 rounded-full transition-all ${
+                  active ? "apple-btn-primary" : "apple-btn-pill"
+                }`}
               >
                 {preset.label}
               </button>
@@ -256,7 +227,6 @@ const PracticeProblem = memo(function PracticeProblem({
         </div>
       )}
 
-      {/* Array visualizer & stepper */}
       <ArrayVisualizer
         array={array}
         displayTarget={displayTarget}
@@ -272,116 +242,11 @@ const PracticeProblem = memo(function PracticeProblem({
         onNext={handleNext}
       />
 
-      {/* Target + Efficiency Comparison */}
-      <div className="grid grid-cols-2 gap-2.5">
-        <div
-          className="flex flex-col justify-between rounded-2xl px-3.5 py-2.5"
-          style={{
-            backgroundColor: "var(--apple-surface)",
-            border: "1px solid var(--apple-border)",
-          }}
-        >
-          <span
-            className="text-[10px] font-semibold uppercase tracking-wider"
-            style={{ color: "var(--apple-ink-secondary)" }}
-          >
-            Target
-          </span>
-          <span
-            className="text-2xl font-bold font-mono tabular-nums"
-            style={{ color: "var(--apple-blue-link)" }}
-          >
-            {displayTarget}
-          </span>
-        </div>
-
-        <div
-          className="flex flex-col justify-between rounded-2xl px-3.5 py-2.5"
-          style={{
-            backgroundColor: "var(--apple-surface)",
-            border: "1px solid var(--apple-border)",
-          }}
-        >
-          <span
-            className="text-[10px] font-semibold uppercase tracking-wider"
-            style={{ color: "var(--apple-ink-secondary)" }}
-          >
-            Speedup
-          </span>
-          <div className="space-y-1">
-            <div className="flex items-center justify-between text-[11px] font-mono">
-              <span style={{ color: "var(--apple-ink)" }}>Binary</span>
-              <span className="font-semibold" style={{ color: "var(--apple-success)" }}>
-                {activeRows.length > 0 ? `${activeRows.length} steps` : "≤ 4 steps"}
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-[11px] font-mono">
-              <span style={{ color: "var(--apple-ink-secondary)" }}>Linear</span>
-              <span style={{ color: "var(--apple-ink-secondary)" }}>up to {array.length}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Compact Reference Tabs: Checklist | Formulas */}
-      <div className="space-y-2.5">
-        <div className="flex gap-1" role="tablist" aria-label="Reference details">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={refTab === "checklist"}
-            onClick={() => setRefTab("checklist")}
-            className="text-[11px] font-semibold px-2.5 py-1 rounded-full transition-all"
-            style={{
-              backgroundColor: refTab === "checklist" ? "var(--apple-surface)" : "transparent",
-              color: refTab === "checklist" ? "var(--apple-ink)" : "var(--apple-ink-secondary)",
-            }}
-          >
-            Checklist
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={refTab === "formulas"}
-            onClick={() => setRefTab("formulas")}
-            className="text-[11px] font-semibold px-2.5 py-1 rounded-full transition-all"
-            style={{
-              backgroundColor: refTab === "formulas" ? "var(--apple-surface)" : "transparent",
-              color: refTab === "formulas" ? "var(--apple-ink)" : "var(--apple-ink-secondary)",
-            }}
-          >
-            Key Formulas
-          </button>
-        </div>
-
-        {refTab === "checklist" ? (
-          <ol
-            className="text-[11px] space-y-1 list-decimal list-inside leading-relaxed"
-            style={{ color: "var(--apple-ink-secondary)" }}
-          >
-            <li>
-              Initial <code style={{ color: "var(--apple-blue-link)" }}>low</code> &amp;{" "}
-              <code style={{ color: "var(--apple-blue-link)" }}>high</code>
-            </li>
-            <li>
-              <code style={{ color: "var(--apple-blue-link)" }}>mid</code> &amp;{" "}
-              <code style={{ color: "var(--apple-blue-link)" }}>array[mid]</code> per step
-            </li>
-            <li>
-              How <code style={{ color: "var(--apple-blue-link)" }}>low</code> /{" "}
-              <code style={{ color: "var(--apple-blue-link)" }}>high</code> updates
-            </li>
-            <li>Final result &amp; total elements inspected</li>
-          </ol>
-        ) : (
-          <div className="bg-[#1d1d1f] text-[#f5f5f7] rounded-2xl p-3.5 space-y-1 border border-white/10">
-            <code className="block text-[11px] text-[#30d158]">mid = floor((low + high) / 2)</code>
-            <code className="block text-[11px] text-[#ffd60a]">if a[mid] &lt; target → low = mid + 1</code>
-            <code className="block text-[11px] text-[#ff6961]">if a[mid] &gt; target → high = mid - 1</code>
-            <code className="block text-[11px] text-[#64d2ff]">stop when low &gt; high</code>
-          </div>
-        )}
-      </div>
+      <ReferencePanel
+        displayTarget={displayTarget}
+        arrayLength={array.length}
+        stepCount={activeRows.length}
+      />
 
       {onOpenIde && (
         <button

@@ -32,11 +32,7 @@ const StatusBar = memo(function StatusBar({
     <div
       role="status"
       aria-live="polite"
-      className="flex items-center justify-between gap-3 flex-wrap rounded-full px-4 py-1.5 text-xs transition-colors"
-      style={{
-        backgroundColor: "var(--apple-surface)",
-        border: "1px solid var(--apple-border)",
-      }}
+      className="apple-surface-card flex items-center justify-between gap-3 flex-wrap rounded-full px-4 py-1.5 text-xs transition-colors"
     >
       <div className="flex items-center gap-4 sm:gap-5 flex-wrap">
         <div className="flex items-center gap-2">

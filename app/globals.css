@@ -149,7 +149,7 @@ pre,
   }
 }
 
-/* Apple-style frosted glass header */
+/* Apple-style frosted glass header & reusable surface tokens */
 .apple-glass {
   background-color: rgba(251, 251, 253, 0.86);
   backdrop-filter: saturate(180%) blur(20px);
@@ -158,6 +158,27 @@ pre,
 
 html.pro-dark .apple-glass {
   background-color: rgba(22, 22, 23, 0.86);
+}
+
+.apple-card {
+  background-color: var(--apple-bg);
+  border: 1px solid var(--apple-border);
+}
+
+.apple-surface-card {
+  background-color: var(--apple-surface);
+  border: 1px solid var(--apple-border);
+}
+
+.apple-btn-pill {
+  background-color: var(--apple-surface);
+  color: var(--apple-ink);
+  border: 1px solid var(--apple-border);
+}
+
+.apple-btn-primary {
+  background-color: var(--apple-blue);
+  color: #ffffff;
 }
 
 /* Legacy scrollbar fallback for browsers without scrollbar-color */

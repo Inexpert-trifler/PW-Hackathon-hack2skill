@@ -21,10 +21,19 @@ const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
 let cachedApiKey: string | undefined;
 let cachedModel: GenerativeModel | undefined;
 
+interface ValidatedTutorRequest {
+  learnerMessage: string;
+  turnCount: number;
+  hintCount: number;
+  clarificationUsed: boolean;
+  explicitSolutionButton: boolean;
+  activeProblem: BinarySearchProblem;
+  lastMisconception?: string;
+  historyText: string;
+}
+
 function getTutorModel(apiKey: string): GenerativeModel {
-  if (cachedModel && cachedApiKey === apiKey) {
-    return cachedModel;
-  }
+  if (cachedModel && cachedApiKey === apiKey) return cachedModel;
   const genAI = new GoogleGenerativeAI(apiKey);
   cachedModel = genAI.getGenerativeModel({
     model: "gemini-3.5-flash-lite",
@@ -37,6 +46,10 @@ function getTutorModel(apiKey: string): GenerativeModel {
   });
   cachedApiKey = apiKey;
   return cachedModel;
+}
+
+function jsonResponse(payload: unknown, status = 200): NextResponse {
+  return NextResponse.json(payload, { status, headers: NO_STORE_HEADERS });
 }
 
 async function generateWithTimeout(model: GenerativeModel, prompt: string): Promise<string> {
@@ -73,8 +86,83 @@ function parseJsonResponse(rawText: string): Partial<TutorResponse> | null {
   }
 }
 
-function jsonResponse(payload: unknown, status = 200): NextResponse {
-  return NextResponse.json(payload, { status, headers: NO_STORE_HEADERS });
+async function parseAndValidateRequest(
+  req: NextRequest
+): Promise<{ ok: true; data: ValidatedTutorRequest } | { ok: false; response: NextResponse }> {
+  const contentLength = Number(req.headers.get("content-length") || 0);
+  if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+    return { ok: false, response: jsonResponse({ error: "Request payload too large" }, 413) };
+  }
+
+  let body: TutorRequestBody;
+  try {
+    body = (await req.json()) as TutorRequestBody;
+  } catch {
+    return { ok: false, response: jsonResponse({ error: "Invalid JSON request body" }, 400) };
+  }
+
+  if (!body || typeof body !== "object") {
+    return {
+      ok: false,
+      response: jsonResponse({ error: "Request body must be a JSON object" }, 400),
+    };
+  }
+
+  const turnCount = typeof body.turnCount === "number" ? body.turnCount : 1;
+  if (!Number.isInteger(turnCount) || turnCount < 1 || turnCount > 3) {
+    return {
+      ok: false,
+      response: jsonResponse({ error: "Turn count must be an integer between 1 and 3" }, 400),
+    };
+  }
+
+  const learnerMessage =
+    typeof body.learnerMessage === "string" ? body.learnerMessage.slice(0, MAX_MESSAGE_CHARS) : "";
+  const history = Array.isArray(body.conversationHistory)
+    ? body.conversationHistory.slice(-MAX_HISTORY_ITEMS)
+    : [];
+  const historyText = history
+    .map((m) => {
+      const role = m.role === "learner" ? "Learner" : "Tutor";
+      const content = typeof m.content === "string" ? m.content.slice(0, MAX_MESSAGE_CHARS) : "";
+      return `${role}: ${content}`;
+    })
+    .join("\n");
+
+  return {
+    ok: true,
+    data: {
+      learnerMessage,
+      turnCount,
+      hintCount: typeof body.hintCount === "number" ? Math.max(0, body.hintCount) : 0,
+      clarificationUsed: Boolean(body.clarificationUsed),
+      explicitSolutionButton: Boolean(body.showSolution),
+      activeProblem: isValidSortedProblem(body.problem) ? body.problem : PROBLEM_BANK[0],
+      lastMisconception:
+        typeof body.lastMisconception === "string"
+          ? body.lastMisconception.slice(0, 500)
+          : undefined,
+      historyText,
+    },
+  };
+}
+
+function buildTurnPrompt(reqData: ValidatedTutorRequest, showSolution: boolean): string {
+  const turnContext = buildTurnContext(
+    reqData.turnCount,
+    reqData.hintCount,
+    reqData.clarificationUsed,
+    reqData.lastMisconception,
+    showSolution,
+    reqData.activeProblem
+  );
+  const historySection = `## CONVERSATION HISTORY\n${reqData.historyText || "(none)"}`;
+
+  if (showSolution) {
+    return `${turnContext}\n\n${historySection}\n\n## INSTRUCTION\nThe learner has explicitly requested to see the solution. Reveal the full worked solution now. Set action to "solution".`;
+  }
+
+  return `${turnContext}\n\n${historySection}\n\n## LEARNER'S CURRENT MESSAGE (Turn ${reqData.turnCount})\n${reqData.learnerMessage}\n\n## YOUR TASK\nEvaluate the learner's message according to all rules and respond with valid JSON only.`;
 }
 
 export async function POST(req: NextRequest) {
@@ -90,36 +178,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const contentLength = Number(req.headers.get("content-length") || 0);
-  if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
-    return jsonResponse({ error: "Request payload too large" }, 413);
-  }
+  const validated = await parseAndValidateRequest(req);
+  if (!validated.ok) return validated.response;
 
-  let body: TutorRequestBody;
-  try {
-    body = (await req.json()) as TutorRequestBody;
-  } catch {
-    return jsonResponse({ error: "Invalid JSON request body" }, 400);
-  }
-
-  if (!body || typeof body !== "object") {
-    return jsonResponse({ error: "Request body must be a JSON object" }, 400);
-  }
-
-  const rawMessage = typeof body.learnerMessage === "string" ? body.learnerMessage : "";
-  const learnerMessage = rawMessage.slice(0, MAX_MESSAGE_CHARS);
-  const turnCount = typeof body.turnCount === "number" ? body.turnCount : 1;
-  const hintCount = typeof body.hintCount === "number" ? Math.max(0, body.hintCount) : 0;
-  const clarificationUsed = Boolean(body.clarificationUsed);
-  const explicitSolutionButton = Boolean(body.showSolution);
-
-  const activeProblem: BinarySearchProblem = isValidSortedProblem(body.problem)
-    ? body.problem
-    : PROBLEM_BANK[0];
-
-  if (!Number.isInteger(turnCount) || turnCount < 1 || turnCount > 3) {
-    return jsonResponse({ error: "Turn count must be an integer between 1 and 3" }, 400);
-  }
+  const { data } = validated;
+  const { learnerMessage, turnCount, hintCount, clarificationUsed, explicitSolutionButton, activeProblem } = data;
 
   if (!explicitSolutionButton && !learnerMessage.trim()) {
     return jsonResponse({
@@ -138,58 +201,25 @@ export async function POST(req: NextRequest) {
   }
 
   const showSolution = explicitSolutionButton || isPlainSolutionRequest(learnerMessage);
-
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     return jsonResponse(buildFallbackResponse(turnCount, hintCount, activeProblem));
   }
 
-  const lastMisconception =
-    typeof body.lastMisconception === "string"
-      ? body.lastMisconception.slice(0, 500)
-      : undefined;
-
-  const conversationHistory = Array.isArray(body.conversationHistory)
-    ? body.conversationHistory.slice(-MAX_HISTORY_ITEMS).map((m) => ({
-        role: m.role === "learner" ? ("learner" as const) : ("tutor" as const),
-        content: typeof m.content === "string" ? m.content.slice(0, MAX_MESSAGE_CHARS) : "",
-      }))
-    : [];
-
-  const turnContext = buildTurnContext(
-    turnCount,
-    hintCount,
-    clarificationUsed,
-    lastMisconception,
-    showSolution,
-    activeProblem
-  );
-
-  const historyText = conversationHistory
-    .map((m) => `${m.role === "learner" ? "Learner" : "Tutor"}: ${m.content}`)
-    .join("\n");
-
-  const turnPrompt = showSolution
-    ? `${turnContext}\n\n## CONVERSATION HISTORY\n${historyText || "(none)"}\n\n## INSTRUCTION\nThe learner has explicitly requested to see the solution. Reveal the full worked solution now. Set action to "solution".`
-    : `${turnContext}\n\n## CONVERSATION HISTORY\n${historyText || "(none)"}\n\n## LEARNER'S CURRENT MESSAGE (Turn ${turnCount})\n${learnerMessage}\n\n## YOUR TASK\nEvaluate the learner's message according to all rules and respond with valid JSON only.`;
-
-  let rawText = "";
   try {
     const model = getTutorModel(apiKey);
-    rawText = await generateWithTimeout(model, turnPrompt);
+    const rawText = await generateWithTimeout(model, buildTurnPrompt(data, showSolution));
+    const parsed = parseJsonResponse(rawText);
+    const enforced = enforceTutorResponse(parsed, {
+      turnCount,
+      hintCount,
+      clarificationUsed,
+      showSolution,
+      problem: activeProblem,
+    });
+    return jsonResponse(enforced);
   } catch (aiError) {
     console.error("Gemini API error:", aiError instanceof Error ? aiError.message : "Unknown error");
     return jsonResponse(buildFallbackResponse(turnCount, hintCount, activeProblem));
   }
-
-  const parsed = parseJsonResponse(rawText);
-  const enforced = enforceTutorResponse(parsed, {
-    turnCount,
-    hintCount,
-    clarificationUsed,
-    showSolution,
-    problem: activeProblem,
-  });
-
-  return jsonResponse(enforced);
 }

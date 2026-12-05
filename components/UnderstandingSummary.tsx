@@ -106,13 +106,7 @@ const UnderstandingSummary = memo(function UnderstandingSummary({
         </div>
       </div>
 
-      <div
-        className="rounded-2xl p-4"
-        style={{
-          backgroundColor: "var(--apple-bg)",
-          border: "1px solid var(--apple-border)",
-        }}
-      >
+      <div className="apple-card rounded-2xl p-4">
         <p
           className="text-[11px] font-semibold uppercase tracking-widest mb-1.5"
           style={{ color: "var(--apple-ink-secondary)" }}
@@ -124,13 +118,7 @@ const UnderstandingSummary = memo(function UnderstandingSummary({
         </p>
       </div>
 
-      <div
-        className="rounded-2xl p-4"
-        style={{
-          backgroundColor: "var(--apple-surface)",
-          border: "1px solid var(--apple-border)",
-        }}
-      >
+      <div className="apple-surface-card rounded-2xl p-4">
         <p
           className="text-[11px] font-semibold uppercase tracking-widest mb-1.5"
           style={{ color: "var(--apple-blue-link)" }}
@@ -145,8 +133,7 @@ const UnderstandingSummary = memo(function UnderstandingSummary({
       <button
         type="button"
         onClick={onStartNewRun}
-        className="w-full active:scale-[0.99] text-white font-medium py-3 px-6 rounded-full transition-all duration-150"
-        style={{ backgroundColor: "var(--apple-blue)" }}
+        className="apple-btn-primary w-full active:scale-[0.99] font-medium py-3 px-6 rounded-full transition-all duration-150"
       >
         Start New Run
       </button>

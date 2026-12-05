@@ -1,5 +1,10 @@
+import ErrorBoundary from "@/components/ErrorBoundary";
 import TutorChat from "@/components/TutorChat";
 
 export default function Home() {
-  return <TutorChat />;
+  return (
+    <ErrorBoundary>
+      <TutorChat />
+    </ErrorBoundary>
+  );
 }

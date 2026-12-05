@@ -90,23 +90,15 @@ const HeaderNav = memo(function HeaderNav({
           <button
             type="button"
             onClick={onOpenGuide}
-            className="flex items-center gap-1 text-xs font-medium px-3 py-1 rounded-full transition-all hover:opacity-80"
-            style={{
-              backgroundColor: "var(--apple-surface)",
-              color: "var(--apple-blue-link)",
-              border: "1px solid var(--apple-border)",
-            }}
+            className="apple-btn-pill flex items-center gap-1 text-xs font-medium px-3 py-1 rounded-full transition-all hover:opacity-80"
+            style={{ color: "var(--apple-blue-link)" }}
           >
             ✦ Visual Guide
           </button>
           <button
             type="button"
             onClick={onRandomProblem}
-            className="flex items-center gap-1 text-xs font-semibold px-3 py-1 rounded-full transition-all hover:opacity-90"
-            style={{
-              backgroundColor: "var(--apple-blue)",
-              color: "#ffffff",
-            }}
+            className="apple-btn-primary flex items-center gap-1 text-xs font-semibold px-3 py-1 rounded-full transition-all hover:opacity-90"
           >
             ↻ New Question
           </button>
@@ -115,12 +107,7 @@ const HeaderNav = memo(function HeaderNav({
             onClick={onToggleProDark}
             aria-pressed={isProDark}
             aria-label={isProDark ? "Switch to Light mode" : "Switch to Pro Dark mode"}
-            className="flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full transition-all"
-            style={{
-              backgroundColor: "var(--apple-surface)",
-              color: "var(--apple-ink)",
-              border: "1px solid var(--apple-border)",
-            }}
+            className="apple-btn-pill flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full transition-all"
           >
             <span>{isProDark ? "☀ Light" : "☾ Pro Dark"}</span>
           </button>
