@@ -25,7 +25,7 @@
 | AI Model | Google Gemini 3.5 Flash Lite (`@google/generative-ai`) | Fast, free-tier compatible, structured JSON output (`responseMimeType: "application/json"`) |
 | Backend Proxy | Next.js Route Handler (`/api/tutor`) | Keeps `GEMINI_API_KEY` strictly on the server; enforces turn/hint/label rules |
 | Code Sandbox | Browser Web Worker (`Blob` + `1500ms` timeout) | Isolates learner JS from DOM, `fetch`, `localStorage`, and server |
-| Testing | Jest + `ts-jest` | 57 automated unit & API route tests covering state machine, injection detection, solver, rate limiter, sandbox builder, and route fallbacks |
+| Testing | Jest + `ts-jest` + `jsdom` | 79 automated unit, API route, and React component tests (`~85%` line coverage) |
 
 ---
 
@@ -59,6 +59,7 @@ npm run dev
 
 ```bash
 npm test
+npm run test:coverage
 npm run lint
 npm run build
 ```

@@ -233,4 +233,103 @@ describe("/api/tutor route handler", () => {
     expect(data.action).toBe("hint");
     expect(data.message).toContain("temporarily unavailable");
   });
+
+  test("returns 413 when content-length exceeds limit", async () => {
+    const req = new NextRequest("http://localhost:3000/api/tutor", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "content-length": "100000",
+        "x-forwarded-for": "10.0.0.10",
+      },
+      body: JSON.stringify({ learnerMessage: "hi", turnCount: 1 }),
+    });
+    const res = await POST(req);
+    expect(res.status).toBe(413);
+  });
+
+  test("returns 400 when JSON body is null or primitive", async () => {
+    const res = await POST(makeRequest("null", "10.0.0.11"));
+    expect(res.status).toBe(400);
+  });
+
+  test("parses JSON wrapped in markdown code fences or prose", async () => {
+    mockGenerateContent.mockResolvedValueOnce({
+      response: {
+        text: () =>
+          '```json\n{"action":"hint","message":"Check mid first","is_correct":false}\n```',
+      },
+    });
+    const res1 = await POST(
+      makeRequest(
+        { learnerMessage: "idx 0", turnCount: 1, hintCount: 0, clarificationUsed: false, conversationHistory: [] },
+        "10.0.0.12"
+      )
+    );
+    expect((await res1.json()).action).toBe("hint");
+
+    mockGenerateContent.mockResolvedValueOnce({
+      response: {
+        text: () =>
+          'Sure! Here is JSON: {"action":"clarify","message":"Which half?","is_correct":false}',
+      },
+    });
+    const res2 = await POST(
+      makeRequest(
+        { learnerMessage: "go right", turnCount: 1, hintCount: 0, clarificationUsed: false, conversationHistory: [] },
+        "10.0.0.13"
+      )
+    );
+    expect((await res2.json()).action).toBe("clarify");
+  });
+
+  test("converts clarify on turn 2 to hint and forces solution when hintCount >= 2", async () => {
+    mockGenerateContent.mockResolvedValueOnce({
+      response: {
+        text: () => JSON.stringify({ action: "clarify", message: "What?", is_correct: false }),
+      },
+    });
+    const resTurn2 = await POST(
+      makeRequest(
+        { learnerMessage: "maybe", turnCount: 2, hintCount: 0, clarificationUsed: false, conversationHistory: [] },
+        "10.0.0.14"
+      )
+    );
+    expect((await resTurn2.json()).action).toBe("hint");
+
+    mockGenerateContent.mockResolvedValueOnce({
+      response: {
+        text: () => JSON.stringify({ action: "hint", message: "Hint 3?", is_correct: false }),
+      },
+    });
+    const resHintsExhausted = await POST(
+      makeRequest(
+        { learnerMessage: "still wrong", turnCount: 2, hintCount: 2, clarificationUsed: false, conversationHistory: [] },
+        "10.0.0.15"
+      )
+    );
+    const data = await resHintsExhausted.json();
+    expect(data.action).toBe("solution");
+    expect(data.understanding_label).toBe("Getting Started");
+  });
+
+  test("enforces 429 rate limiting after 30 requests from same IP", async () => {
+    const ip = "10.0.0.99";
+    for (let i = 0; i < 30; i++) {
+      const r = await POST(
+        makeRequest(
+          { learnerMessage: "   ", turnCount: 1, hintCount: 0, clarificationUsed: false, conversationHistory: [] },
+          ip
+        )
+      );
+      expect(r.status).toBe(200);
+    }
+    const blocked = await POST(
+      makeRequest(
+        { learnerMessage: "   ", turnCount: 1, hintCount: 0, clarificationUsed: false, conversationHistory: [] },
+        ip
+      )
+    );
+    expect(blocked.status).toBe(429);
+  });
 });

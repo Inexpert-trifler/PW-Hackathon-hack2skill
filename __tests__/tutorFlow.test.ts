@@ -20,7 +20,11 @@ import {
   enforceTutorResponse,
 } from "@/lib/tutorEngine";
 import { checkRateLimit } from "@/lib/rateLimit";
-import { buildBinarySearchTestCases } from "@/lib/codeSandbox";
+import {
+  buildBinarySearchTestCases,
+  runInSandboxedWorker,
+  MAX_CODE_CHARS,
+} from "@/lib/codeSandbox";
 import { buildTurnContext } from "@/lib/systemPrompt";
 
 describe("Injection detection", () => {
@@ -325,6 +329,18 @@ describe("Code Sandbox test suite builder & edge-case prompt context", () => {
     expect(cases[4]).toEqual({ name: "Empty Array ([])", arr: [], target: 9, expected: -1 });
     expect(cases[5]).toEqual({ name: "Single Element ([8])", arr: [8], target: 8, expected: 0 });
     expect(cases[6]).toEqual({ name: "Custom Test Case", arr: [1, 4, 9, 15], target: 9, expected: 2 });
+  });
+
+  test("ignores invalid/empty custom input cleanly", () => {
+    const cases = buildBinarySearchTestCases(PROBLEM_BANK[0], "abc, , ", "NaN");
+    expect(cases).toHaveLength(6);
+  });
+
+  test("runInSandboxedWorker rejects code exceeding MAX_CODE_CHARS before spawning worker", async () => {
+    const oversized = "a".repeat(MAX_CODE_CHARS + 1);
+    const outcome = await runInSandboxedWorker(oversized, []);
+    expect(outcome.results).toEqual([]);
+    expect(outcome.error).toContain(String(MAX_CODE_CHARS));
   });
 
   test("buildTurnContext safely handles empty array without throwing", () => {
