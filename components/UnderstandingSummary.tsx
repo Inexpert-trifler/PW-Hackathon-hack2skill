@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { UnderstandingLabel } from "@/lib/types";
 
 interface Props {
@@ -36,7 +37,17 @@ const LABEL_CONFIG: Record<
   },
 };
 
-export default function UnderstandingSummary({
+const CONFETTI_DOTS = [
+  { tx: "-65px", ty: "-38px", color: "#30d158" },
+  { tx: "-28px", ty: "-48px", color: "#0071e3" },
+  { tx: "24px", ty: "-50px", color: "#ffd60a" },
+  { tx: "62px", ty: "-36px", color: "#bf5af2" },
+  { tx: "-45px", ty: "-22px", color: "#ff9f0a" },
+  { tx: "48px", ty: "-24px", color: "#64d2ff" },
+];
+
+/** Displays end-of-run understanding level, evidence, next step, and Start New Run CTA. */
+const UnderstandingSummary = memo(function UnderstandingSummary({
   label,
   explanation,
   nextStep,
@@ -45,18 +56,17 @@ export default function UnderstandingSummary({
   const config = LABEL_CONFIG[label];
 
   return (
-    <div className="space-y-3 animate-pop-in relative">
-      {/* Celebration particles for Demonstrated Understanding */}
+    <section
+      aria-label="Understanding Summary"
+      aria-live="polite"
+      className="space-y-3 animate-pop-in relative"
+    >
       {label === "Demonstrated Understanding" && (
-        <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-center overflow-visible" aria-hidden="true">
-          {[
-            { tx: "-65px", ty: "-38px", color: "#30d158" },
-            { tx: "-28px", ty: "-48px", color: "#0071e3" },
-            { tx: "24px", ty: "-50px", color: "#ffd60a" },
-            { tx: "62px", ty: "-36px", color: "#bf5af2" },
-            { tx: "-45px", ty: "-22px", color: "#ff9f0a" },
-            { tx: "48px", ty: "-24px", color: "#64d2ff" },
-          ].map((p, i) => (
+        <div
+          className="pointer-events-none absolute inset-x-0 top-2 flex justify-center overflow-visible"
+          aria-hidden="true"
+        >
+          {CONFETTI_DOTS.map((p, i) => (
             <span
               key={i}
               className="confetti-dot absolute w-2 h-2 rounded-full"
@@ -72,28 +82,30 @@ export default function UnderstandingSummary({
         </div>
       )}
 
-      {/* Understanding label */}
       <div className={`rounded-2xl border ${config.border} ${config.bg} p-4`}>
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3">
-            <span className="text-2xl">{config.icon}</span>
+            <span className="text-2xl" aria-hidden="true">
+              {config.icon}
+            </span>
             <div>
-              <p className="text-[11px] font-semibold text-[#6e6e73] uppercase tracking-widest mb-0.5">
+              <p className="text-[11px] font-semibold text-[#515154] uppercase tracking-widest mb-0.5">
                 Understanding Level
               </p>
-              <p className={`text-base font-semibold tracking-[-0.01em] ${config.color}`}>{label}</p>
+              <p className={`text-base font-semibold tracking-[-0.01em] ${config.color}`}>
+                {label}
+              </p>
               <p className="text-xs text-[#424245] mt-0.5">{config.desc}</p>
             </div>
           </div>
           {label === "Demonstrated Understanding" && (
-            <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#30d158] text-white">
+            <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#1d7a34] text-white">
               Mastered
             </span>
           )}
         </div>
       </div>
 
-      {/* Evidence explanation */}
       <div
         className="rounded-2xl p-4"
         style={{
@@ -112,7 +124,6 @@ export default function UnderstandingSummary({
         </p>
       </div>
 
-      {/* Next step recommendation */}
       <div
         className="rounded-2xl p-4"
         style={{
@@ -122,7 +133,7 @@ export default function UnderstandingSummary({
       >
         <p
           className="text-[11px] font-semibold uppercase tracking-widest mb-1.5"
-          style={{ color: "var(--apple-blue)" }}
+          style={{ color: "var(--apple-blue-link)" }}
         >
           Recommended Next Step
         </p>
@@ -131,14 +142,16 @@ export default function UnderstandingSummary({
         </p>
       </div>
 
-      {/* Start New Run */}
       <button
+        type="button"
         onClick={onStartNewRun}
         className="w-full active:scale-[0.99] text-white font-medium py-3 px-6 rounded-full transition-all duration-150"
         style={{ backgroundColor: "var(--apple-blue)" }}
       >
         Start New Run
       </button>
-    </div>
+    </section>
   );
-}
+});
+
+export default UnderstandingSummary;

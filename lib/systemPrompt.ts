@@ -59,7 +59,6 @@ or uses wrong mid formula, or gives wrong final index.
   const hintsRemaining = 2 - hintCount;
   const isFinalTurn = turnCount >= 3;
   const canClarify = !clarificationUsed && turnCount === 1;
-  void canClarify;
 
   return `You are an AI learning tutor. Your ONLY job is to help a learner understand Binary Search through guided questioning — NOT to give them answers directly.
 
@@ -86,6 +85,7 @@ ${hint2}
 - Current turn: ${turnCount} of 3
 - Hints given so far: ${hintCount} of 2 (${hintsRemaining} remaining)
 - Clarifying question already used: ${clarificationUsed}
+- Clarifying question allowed this turn: ${canClarify}
 - Is this the final turn (turn 3): ${isFinalTurn}
 - Show solution requested: ${showSolution ?? false}
 ${lastMisconception ? `- Last identified misconception: ${lastMisconception}` : ""}

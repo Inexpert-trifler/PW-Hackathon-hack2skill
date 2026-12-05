@@ -68,12 +68,26 @@ export const PROBLEM_BANK: BinarySearchProblem[] = [
   },
 ];
 
+const solutionCache = new Map<
+  string,
+  {
+    iterations: IterationRow[];
+    final_index: number;
+    middle_elements_inspected: number;
+    found: boolean;
+  }
+>();
+
 export function solveBinarySearch(array: number[], target: number): {
   iterations: IterationRow[];
   final_index: number;
   middle_elements_inspected: number;
   found: boolean;
 } {
+  const cacheKey = `${array.join(",")}:${target}`;
+  const cached = solutionCache.get(cacheKey);
+  if (cached) return cached;
+
   const iterations: IterationRow[] = [];
   let low = 0;
   let high = array.length - 1;
@@ -91,12 +105,14 @@ export function solveBinarySearch(array: number[], target: number): {
         array_mid: val,
         decision: `${target} = ${val} → Target found!`,
       });
-      return {
+      const result = {
         iterations,
         final_index: mid,
         middle_elements_inspected: iterations.length,
         found: true,
       };
+      if (solutionCache.size < 200) solutionCache.set(cacheKey, result);
+      return result;
     } else if (val < target) {
       iterations.push({
         iteration: iter,
@@ -121,12 +137,14 @@ export function solveBinarySearch(array: number[], target: number): {
     iter++;
   }
 
-  return {
+  const result = {
     iterations,
     final_index: -1,
     middle_elements_inspected: iterations.length,
     found: false,
   };
+  if (solutionCache.size < 200) solutionCache.set(cacheKey, result);
+  return result;
 }
 
 export function generateRandomProblem(): BinarySearchProblem {

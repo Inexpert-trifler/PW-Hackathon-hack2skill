@@ -58,20 +58,31 @@ const SKELETON_CODE = `function binarySearch(arr, target) {
 }`;
 
 const WORKER_TIMEOUT_MS = 1500;
+const MAX_CODE_CHARS = 8000;
 
 function runInSandboxedWorker(
   code: string,
   testCases: TestCase[]
 ): Promise<{ results: TestResult[]; logs: string[]; error?: string }> {
+  if (code.length > MAX_CODE_CHARS) {
+    return Promise.resolve({
+      results: [],
+      logs: [],
+      error: `Code exceeds maximum length of ${MAX_CODE_CHARS} characters.`,
+    });
+  }
+
   return new Promise((resolve) => {
     const workerSource = `
       "use strict";
-      // Restrict network and worker import capabilities inside sandbox
-      const blocked = () => { throw new Error("Network/external access is disabled in sandbox"); };
+      const postResult = self.postMessage.bind(self);
+      const blocked = () => { throw new Error("External APIs are disabled in sandbox"); };
       try { self.fetch = blocked; } catch {}
       try { self.XMLHttpRequest = blocked; } catch {}
       try { self.WebSocket = blocked; } catch {}
       try { self.importScripts = blocked; } catch {}
+      try { self.indexedDB = undefined; } catch {}
+      try { self.caches = undefined; } catch {}
 
       self.onmessage = function(e) {
         const { code, testCases } = e.data;
@@ -113,9 +124,9 @@ function runInSandboxedWorker(
               timeMs: Number((t1 - t0).toFixed(2))
             };
           });
-          self.postMessage({ results: results, logs: logs });
+          postResult({ results: results, logs: logs });
         } catch (err) {
-          self.postMessage({
+          postResult({
             results: [],
             logs: logs,
             error: err && err.message ? err.message : "Syntax or runtime error"
@@ -160,6 +171,7 @@ function runInSandboxedWorker(
   });
 }
 
+/** Sandboxed JavaScript Coding IDE with isolated Web Worker test runner and console. */
 export default function CodingIde({ problem }: Props) {
   const [code, setCode] = useState<string>(SKELETON_CODE);
   const [results, setResults] = useState<TestResult[]>([]);
@@ -179,7 +191,10 @@ export default function CodingIde({ problem }: Props) {
     };
   }, []);
 
-  const lineCount = useMemo(() => code.split("\n").length, [code]);
+  const lineNumbers = useMemo(() => {
+    const count = code.split("\n").length;
+    return Array.from({ length: count }, (_, i) => i + 1);
+  }, [code]);
 
   const activeSolved = useMemo(
     () => solveBinarySearch(problem.array, problem.target),
@@ -275,16 +290,14 @@ export default function CodingIde({ problem }: Props) {
     }
   };
 
-  const passedCount = results.filter((r) => r.passed).length;
+  const passedCount = useMemo(() => results.filter((r) => r.passed).length, [results]);
 
   return (
-    <div className="flex-1 flex flex-col lg:flex-row overflow-hidden animate-fade-in">
-      {/* ── LEFT: Code Editor Pane ── */}
+    <main id="main-content" className="flex-1 flex flex-col lg:flex-row overflow-hidden animate-fade-in">
       <div
         className="flex-1 flex flex-col min-w-0"
         style={{ borderRight: "1px solid var(--apple-border)" }}
       >
-        {/* Editor Toolbar */}
         <div
           className="flex items-center justify-between gap-3 px-5 py-2.5 flex-wrap"
           style={{
@@ -351,36 +364,40 @@ export default function CodingIde({ problem }: Props) {
           </div>
         </div>
 
-        {/* Code Area with Line Numbers */}
         <div className="flex-1 flex overflow-hidden bg-[#1d1d1f] text-[#f5f5f7]">
           <div
             aria-hidden="true"
-            className="select-none py-4 px-3 text-right font-mono text-xs leading-6 text-[#6e6e73] bg-[#161618] border-r border-white/10 overflow-hidden"
+            className="select-none py-4 px-3 text-right font-mono text-xs leading-6 text-[#8e8e93] bg-[#161618] border-r border-white/10 overflow-hidden"
           >
-            {Array.from({ length: lineCount }, (_, i) => (
-              <div key={i}>{i + 1}</div>
+            {lineNumbers.map((n) => (
+              <div key={n}>{n}</div>
             ))}
           </div>
 
+          <label htmlFor="ide-code-editor" className="sr-only">
+            Binary Search JavaScript implementation editor
+          </label>
           <textarea
+            id="ide-code-editor"
             ref={textareaRef}
             value={code}
             onChange={(e) => setCode(e.target.value)}
             onKeyDown={handleKeyDown}
             spellCheck={false}
-            aria-label="JavaScript code editor"
+            maxLength={MAX_CODE_CHARS}
             className="flex-1 w-full h-full p-4 font-mono text-[13px] leading-6 bg-transparent text-[#f5f5f7] resize-none outline-none overflow-auto"
           />
         </div>
       </div>
 
-      {/* ── RIGHT: Test Runner & Console ── */}
-      <div
+      <aside
+        aria-label="Test runner and console output"
         className="w-full lg:w-[420px] xl:w-[460px] flex flex-col overflow-y-auto p-4 space-y-4"
         style={{ backgroundColor: "var(--apple-surface)" }}
       >
-        {/* Summary Header */}
         <div
+          role="status"
+          aria-live="polite"
           className="rounded-2xl p-4 flex items-center justify-between"
           style={{
             backgroundColor: "var(--apple-bg)",
@@ -390,7 +407,7 @@ export default function CodingIde({ problem }: Props) {
           <div>
             <p
               className="text-[11px] font-semibold uppercase tracking-widest"
-              style={{ color: "var(--apple-blue)" }}
+              style={{ color: "var(--apple-blue-link)" }}
             >
               Test Suite
             </p>
@@ -404,25 +421,32 @@ export default function CodingIde({ problem }: Props) {
           </div>
           {hasRun && !errorMsg && (
             <span
-              className={`text-xs font-semibold px-3 py-1 rounded-full ${
-                passedCount === results.length
-                  ? "bg-[#30d158] text-white animate-pop-in"
-                  : "bg-[#ff9f0a]/20 text-[#b25000]"
-              }`}
+              className="text-xs font-semibold px-3 py-1 rounded-full animate-pop-in"
+              style={{
+                backgroundColor:
+                  passedCount === results.length ? "#1d7a34" : "rgba(154, 91, 0, 0.16)",
+                color: passedCount === results.length ? "#ffffff" : "var(--apple-warning)",
+              }}
             >
               {passedCount === results.length ? "All Passed ✓" : "Needs Fix"}
             </span>
           )}
         </div>
 
-        {/* Error Banner */}
         {errorMsg && (
-          <div className="rounded-2xl p-3.5 bg-[#ff453a]/15 border border-[#ff453a]/40 text-xs font-mono text-[#ff453a]">
+          <div
+            role="alert"
+            className="rounded-2xl p-3.5 text-xs font-mono"
+            style={{
+              backgroundColor: "rgba(201, 42, 42, 0.12)",
+              border: "1px solid rgba(201, 42, 42, 0.35)",
+              color: "var(--apple-danger)",
+            }}
+          >
             {errorMsg}
           </div>
         )}
 
-        {/* Custom Test Case Input */}
         <div
           className="rounded-2xl p-4 space-y-2.5"
           style={{
@@ -437,12 +461,15 @@ export default function CodingIde({ problem }: Props) {
             Custom Test Input
           </p>
           <div className="grid grid-cols-3 gap-2">
+            <label htmlFor="custom-array-input" className="sr-only">
+              Custom sorted array comma-separated
+            </label>
             <input
+              id="custom-array-input"
               type="text"
               value={customArray}
               onChange={(e) => setCustomArray(e.target.value)}
               placeholder="Sorted array"
-              aria-label="Custom sorted array"
               className="col-span-2 rounded-xl px-3 py-1.5 text-xs font-mono outline-none"
               style={{
                 backgroundColor: "var(--apple-surface)",
@@ -450,12 +477,15 @@ export default function CodingIde({ problem }: Props) {
                 border: "1px solid var(--apple-border)",
               }}
             />
+            <label htmlFor="custom-target-input" className="sr-only">
+              Custom target value
+            </label>
             <input
+              id="custom-target-input"
               type="text"
               value={customTarget}
               onChange={(e) => setCustomTarget(e.target.value)}
               placeholder="Target"
-              aria-label="Custom target"
               className="rounded-xl px-3 py-1.5 text-xs font-mono outline-none"
               style={{
                 backgroundColor: "var(--apple-surface)",
@@ -466,7 +496,6 @@ export default function CodingIde({ problem }: Props) {
           </div>
         </div>
 
-        {/* Test Results List */}
         {results.length > 0 && (
           <div className="space-y-2">
             {results.map((r, i) => (
@@ -475,7 +504,7 @@ export default function CodingIde({ problem }: Props) {
                 className="rounded-2xl p-3.5 space-y-1 animate-fade-in"
                 style={{
                   backgroundColor: "var(--apple-bg)",
-                  border: `1px solid ${r.passed ? "rgba(48, 209, 88, 0.35)" : "rgba(255, 69, 58, 0.35)"}`,
+                  border: `1px solid ${r.passed ? "rgba(29, 122, 52, 0.35)" : "rgba(201, 42, 42, 0.35)"}`,
                 }}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -485,9 +514,11 @@ export default function CodingIde({ problem }: Props) {
                       {r.timeMs}ms
                     </span>
                     <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                        r.passed ? "bg-[#30d158]/20 text-[#1d7a34]" : "bg-[#ff453a]/20 text-[#ff453a]"
-                      }`}
+                      className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                      style={{
+                        backgroundColor: r.passed ? "rgba(48, 209, 88, 0.2)" : "rgba(255, 69, 58, 0.2)",
+                        color: r.passed ? "var(--apple-success)" : "var(--apple-danger)",
+                      }}
                     >
                       {r.passed ? "PASS" : "FAIL"}
                     </span>
@@ -497,8 +528,15 @@ export default function CodingIde({ problem }: Props) {
                   Input: {r.input}
                 </p>
                 <p className="text-[11px] font-mono">
-                  Expected: <span className="text-[#30d158] font-semibold">{r.expected}</span> · Got:{" "}
-                  <span className={r.passed ? "text-[#30d158] font-semibold" : "text-[#ff453a] font-semibold"}>
+                  Expected:{" "}
+                  <span className="font-semibold" style={{ color: "var(--apple-success)" }}>
+                    {r.expected}
+                  </span>{" "}
+                  · Got:{" "}
+                  <span
+                    className="font-semibold"
+                    style={{ color: r.passed ? "var(--apple-success)" : "var(--apple-danger)" }}
+                  >
                     {r.actual}
                   </span>
                 </p>
@@ -507,16 +545,15 @@ export default function CodingIde({ problem }: Props) {
           </div>
         )}
 
-        {/* Console Output */}
         <div className="bg-[#1d1d1f] text-[#f5f5f7] rounded-2xl p-4 space-y-2 border border-white/10">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-[#86868b] uppercase tracking-wider">
+            <span className="text-[11px] font-semibold text-[#a1a1a6] uppercase tracking-wider">
               Console Output
             </span>
-            <span className="text-[10px] font-mono text-[#6e6e73]">{logs.length} lines</span>
+            <span className="text-[10px] font-mono text-[#8e8e93]">{logs.length} lines</span>
           </div>
           {logs.length === 0 ? (
-            <p className="text-xs font-mono text-[#6e6e73]">
+            <p className="text-xs font-mono text-[#a1a1a6]">
               Use console.log(...) in your code to inspect iterations.
             </p>
           ) : (
@@ -527,7 +564,7 @@ export default function CodingIde({ problem }: Props) {
             </div>
           )}
         </div>
-      </div>
-    </div>
+      </aside>
+    </main>
   );
 }

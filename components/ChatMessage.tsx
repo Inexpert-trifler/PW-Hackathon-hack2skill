@@ -1,5 +1,6 @@
 "use client";
 
+import { memo, useMemo } from "react";
 import { ChatMessage as ChatMessageType, IterationRow } from "@/lib/types";
 
 interface Props {
@@ -8,15 +9,24 @@ interface Props {
   target?: number;
 }
 
-export default function ChatMessage({ message, solutionTable, target = 31 }: Props) {
+/** Renders a single chat bubble with optional worked-solution iteration table. */
+const ChatMessage = memo(function ChatMessage({
+  message,
+  solutionTable,
+  target = 31,
+}: Props) {
   const isLearner = message.role === "learner";
-  const foundRow = solutionTable?.find((r) => r.array_mid === target);
+  const lines = useMemo(() => message.content.split("\n"), [message.content]);
+  const foundRow = useMemo(
+    () => solutionTable?.find((r) => r.array_mid === target),
+    [solutionTable, target]
+  );
 
   return (
     <div className={`flex ${isLearner ? "justify-end" : "justify-start"} gap-3 animate-fade-in`}>
-      {/* Tutor avatar */}
       {!isLearner && (
         <div
+          aria-hidden="true"
           className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold tracking-tight mt-0.5"
           style={{ backgroundColor: "var(--apple-ink)", color: "var(--apple-bg)" }}
         >
@@ -24,7 +34,7 @@ export default function ChatMessage({ message, solutionTable, target = 31 }: Pro
         </div>
       )}
 
-      <div className="max-w-[80%] space-y-2">
+      <div className="max-w-[85%] sm:max-w-[80%] space-y-2">
         <div
           className={`rounded-[20px] px-4 py-3 text-[15px] leading-[1.47] ${
             isLearner ? "rounded-br-md shadow-xs text-white" : "rounded-bl-md"
@@ -39,16 +49,14 @@ export default function ChatMessage({ message, solutionTable, target = 31 }: Pro
                 }
           }
         >
-          {/* Render message with line breaks */}
-          {message.content.split("\n").map((line, i) => (
+          {lines.map((line, i) => (
             <span key={i}>
               {line}
-              {i < message.content.split("\n").length - 1 && <br />}
+              {i < lines.length - 1 && <br />}
             </span>
           ))}
         </div>
 
-        {/* Solution table */}
         {solutionTable && solutionTable.length > 0 && (
           <div
             className="rounded-2xl p-4 overflow-x-auto shadow-[0_2px_12px_rgba(0,0,0,0.04)]"
@@ -66,12 +74,12 @@ export default function ChatMessage({ message, solutionTable, target = 31 }: Pro
             <table className="w-full text-xs font-mono tabular-nums border-collapse">
               <thead>
                 <tr style={{ color: "var(--apple-ink-secondary)" }}>
-                  <th className="text-left pb-1.5 pr-3 font-medium">Iter</th>
-                  <th className="text-left pb-1.5 pr-3 font-medium">low</th>
-                  <th className="text-left pb-1.5 pr-3 font-medium">high</th>
-                  <th className="text-left pb-1.5 pr-3 font-medium">mid</th>
-                  <th className="text-left pb-1.5 pr-3 font-medium">a[mid]</th>
-                  <th className="text-left pb-1.5 font-medium">Decision</th>
+                  <th scope="col" className="text-left pb-1.5 pr-3 font-medium">Iter</th>
+                  <th scope="col" className="text-left pb-1.5 pr-3 font-medium">low</th>
+                  <th scope="col" className="text-left pb-1.5 pr-3 font-medium">high</th>
+                  <th scope="col" className="text-left pb-1.5 pr-3 font-medium">mid</th>
+                  <th scope="col" className="text-left pb-1.5 pr-3 font-medium">a[mid]</th>
+                  <th scope="col" className="text-left pb-1.5 font-medium">Decision</th>
                 </tr>
               </thead>
               <tbody>
@@ -80,13 +88,16 @@ export default function ChatMessage({ message, solutionTable, target = 31 }: Pro
                     key={row.iteration}
                     style={{
                       borderTop: "1px solid var(--apple-border)",
-                      color: row.array_mid === target ? "#30d158" : "var(--apple-ink)",
+                      color: row.array_mid === target ? "var(--apple-success)" : "var(--apple-ink)",
                     }}
                   >
                     <td className="py-1.5 pr-3">{row.iteration}</td>
                     <td className="py-1.5 pr-3">{row.low}</td>
                     <td className="py-1.5 pr-3">{row.high}</td>
-                    <td className="py-1.5 pr-3 font-semibold" style={{ color: "var(--apple-blue)" }}>
+                    <td
+                      className="py-1.5 pr-3 font-semibold"
+                      style={{ color: "var(--apple-blue-link)" }}
+                    >
                       {row.mid}
                     </td>
                     <td className="py-1.5 pr-3">{row.array_mid}</td>
@@ -98,9 +109,8 @@ export default function ChatMessage({ message, solutionTable, target = 31 }: Pro
               </tbody>
             </table>
             <p
-              className={`text-xs mt-2.5 font-medium ${
-                foundRow ? "text-[#30d158]" : "text-[#ff9f0a]"
-              }`}
+              className="text-xs mt-2.5 font-medium"
+              style={{ color: foundRow ? "var(--apple-success)" : "var(--apple-warning)" }}
             >
               {foundRow
                 ? `✓ Target ${target} found at index ${foundRow.mid} · ${solutionTable.length} elements inspected`
@@ -123,9 +133,9 @@ export default function ChatMessage({ message, solutionTable, target = 31 }: Pro
         )}
       </div>
 
-      {/* Learner avatar */}
       {isLearner && (
         <div
+          aria-hidden="true"
           className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold mt-0.5"
           style={{
             backgroundColor: "var(--apple-surface)",
@@ -138,4 +148,6 @@ export default function ChatMessage({ message, solutionTable, target = 31 }: Pro
       )}
     </div>
   );
-}
+});
+
+export default ChatMessage;

@@ -1,20 +1,32 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
 }
 
+/** Accessible modal displaying Binary Search halving and O(log n) vs O(n) diagrams. */
 export default function ConceptOverviewModal({ isOpen, onClose }: Props) {
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
     if (!isOpen) return;
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    closeButtonRef.current?.focus();
+
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        onClose();
+      }
     };
     window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
+    return () => {
+      window.removeEventListener("keydown", handleKey);
+      previousFocusRef.current?.focus();
+    };
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
@@ -23,7 +35,7 @@ export default function ConceptOverviewModal({ isOpen, onClose }: Props) {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Binary Search Visual Guide"
+      aria-labelledby="visual-guide-title"
       onClick={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-md animate-fade-in"
     >
@@ -36,20 +48,23 @@ export default function ConceptOverviewModal({ isOpen, onClose }: Props) {
           border: "1px solid var(--apple-border)",
         }}
       >
-        {/* Header */}
         <div className="flex items-start justify-between gap-4">
           <div>
             <p
               className="text-[11px] font-semibold uppercase tracking-widest mb-1"
-              style={{ color: "var(--apple-blue)" }}
+              style={{ color: "var(--apple-blue-link)" }}
             >
               Visual Concept Guide
             </p>
-            <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em]">
+            <h2
+              id="visual-guide-title"
+              className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em]"
+            >
               How Binary Search Cuts Work in Half.
             </h2>
           </div>
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={onClose}
             aria-label="Close visual guide"
@@ -64,9 +79,7 @@ export default function ConceptOverviewModal({ isOpen, onClose }: Props) {
           </button>
         </div>
 
-        {/* Graphics Row: Halving Funnel + O(log n) Curve */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Graphic 1: Search Space Halving */}
           <div
             className="rounded-2xl p-5 space-y-3"
             style={{
@@ -76,15 +89,11 @@ export default function ConceptOverviewModal({ isOpen, onClose }: Props) {
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold">Search Space Halving</span>
-              <span
-                className="text-[11px] font-mono"
-                style={{ color: "var(--apple-blue)" }}
-              >
+              <span className="text-[11px] font-mono" style={{ color: "var(--apple-blue-link)" }}>
                 n → n/2 → n/4
               </span>
             </div>
             <svg viewBox="0 0 280 140" className="w-full h-36" aria-hidden="true">
-              {/* Step 1: 9 items */}
               <rect x="10" y="10" width="260" height="26" rx="8" fill="var(--apple-blue)" opacity="0.18" />
               <rect x="130" y="10" width="20" height="26" rx="6" fill="var(--apple-blue)" />
               <text x="140" y="27" textAnchor="middle" fontSize="10" fill="#fff" fontWeight="700">
@@ -94,10 +103,8 @@ export default function ConceptOverviewModal({ isOpen, onClose }: Props) {
                 Step 1: 9 items
               </text>
 
-              {/* Arrow 1 */}
               <path d="M140 38 L140 50" stroke="var(--apple-ink-tertiary)" strokeWidth="1.5" strokeDasharray="3 2" />
 
-              {/* Step 2: 4 items */}
               <rect x="146" y="52" width="124" height="26" rx="8" fill="var(--apple-blue)" opacity="0.25" />
               <rect x="196" y="52" width="22" height="26" rx="6" fill="var(--apple-blue)" />
               <text x="207" y="69" textAnchor="middle" fontSize="10" fill="#fff" fontWeight="700">
@@ -107,12 +114,10 @@ export default function ConceptOverviewModal({ isOpen, onClose }: Props) {
                 Step 2: 4 items
               </text>
 
-              {/* Arrow 2 */}
               <path d="M207 80 L207 92" stroke="var(--apple-ink-tertiary)" strokeWidth="1.5" strokeDasharray="3 2" />
 
-              {/* Step 3: 1 item (Found) */}
-              <rect x="146" y="94" width="42" height="26" rx="8" fill="#30d158" />
-              <text x="167" y="111" textAnchor="middle" fontSize="10" fill="#fff" fontWeight="700">
+              <rect x="146" y="94" width="46" height="26" rx="8" fill="#1d7a34" />
+              <text x="169" y="111" textAnchor="middle" fontSize="10" fill="#fff" fontWeight="700">
                 Found!
               </text>
               <text x="16" y="111" fontSize="10" fill="var(--apple-ink-secondary)" fontFamily="monospace">
@@ -121,7 +126,6 @@ export default function ConceptOverviewModal({ isOpen, onClose }: Props) {
             </svg>
           </div>
 
-          {/* Graphic 2: O(log n) vs O(n) */}
           <div
             className="rounded-2xl p-5 space-y-3"
             style={{
@@ -137,17 +141,14 @@ export default function ConceptOverviewModal({ isOpen, onClose }: Props) {
               </span>
             </div>
             <svg viewBox="0 0 280 140" className="w-full h-36" aria-hidden="true">
-              {/* Axes */}
               <line x1="28" y1="115" x2="265" y2="115" stroke="#424245" strokeWidth="1.5" />
               <line x1="28" y1="15" x2="28" y2="115" stroke="#424245" strokeWidth="1.5" />
 
-              {/* Linear O(n) */}
-              <line x1="28" y1="115" x2="250" y2="20" stroke="#ff453a" strokeWidth="2.5" strokeLinecap="round" />
-              <text x="200" y="34" fontSize="10" fill="#ff453a" fontFamily="monospace" fontWeight="600">
+              <line x1="28" y1="115" x2="250" y2="20" stroke="#ff6961" strokeWidth="2.5" strokeLinecap="round" />
+              <text x="195" y="34" fontSize="10" fill="#ff6961" fontFamily="monospace" fontWeight="600">
                 Linear O(n)
               </text>
 
-              {/* Binary O(log n) */}
               <path
                 d="M 28 115 Q 60 90, 255 82"
                 fill="none"
@@ -159,15 +160,13 @@ export default function ConceptOverviewModal({ isOpen, onClose }: Props) {
                 Binary O(log n)
               </text>
 
-              {/* Labels */}
-              <text x="145" y="132" textAnchor="middle" fontSize="9" fill="#86868b" fontFamily="monospace">
+              <text x="145" y="132" textAnchor="middle" fontSize="9" fill="#a1a1a6" fontFamily="monospace">
                 Array Size (n) →
               </text>
             </svg>
           </div>
         </div>
 
-        {/* 3 Bento Steps */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {[
             {
@@ -194,10 +193,7 @@ export default function ConceptOverviewModal({ isOpen, onClose }: Props) {
                 border: "1px solid var(--apple-border)",
               }}
             >
-              <span
-                className="text-[11px] font-mono font-bold"
-                style={{ color: "var(--apple-blue)" }}
-              >
+              <span className="text-[11px] font-mono font-bold" style={{ color: "var(--apple-blue-link)" }}>
                 {card.step}
               </span>
               <h3 className="text-sm font-semibold">{card.title}</h3>
@@ -208,7 +204,6 @@ export default function ConceptOverviewModal({ isOpen, onClose }: Props) {
           ))}
         </div>
 
-        {/* Footer CTA */}
         <div className="flex justify-end">
           <button
             type="button"

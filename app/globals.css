@@ -6,11 +6,14 @@
   --apple-surface: #f5f5f7;
   --apple-surface-elevated: #fbfbfd;
   --apple-ink: #1d1d1f;
-  --apple-ink-secondary: #6e6e73;
-  --apple-ink-tertiary: #86868b;
+  --apple-ink-secondary: #515154;
+  --apple-ink-tertiary: #6e6e73;
   --apple-blue: #0071e3;
   --apple-blue-hover: #0077ed;
   --apple-blue-link: #0066cc;
+  --apple-success: #1d7a34;
+  --apple-warning: #9a5b00;
+  --apple-danger: #c92a2a;
   --apple-border: rgba(0, 0, 0, 0.08);
   --apple-border-strong: #d2d2d7;
   --scrollbar-thumb: #c7c7cc;
@@ -25,12 +28,15 @@ html.pro-dark {
   --apple-surface: #1d1d1f;
   --apple-surface-elevated: #121214;
   --apple-ink: #f5f5f7;
-  --apple-ink-secondary: #a1a1a6;
-  --apple-ink-tertiary: #86868b;
+  --apple-ink-secondary: #b0b0b5;
+  --apple-ink-tertiary: #8e8e93;
   --apple-blue: #2997ff;
   --apple-blue-hover: #40a3ff;
-  --apple-blue-link: #2997ff;
-  --apple-border: rgba(255, 255, 255, 0.12);
+  --apple-blue-link: #40a3ff;
+  --apple-success: #30d158;
+  --apple-warning: #ffd60a;
+  --apple-danger: #ff6961;
+  --apple-border: rgba(255, 255, 255, 0.14);
   --apple-border-strong: #424245;
   --scrollbar-thumb: #48484a;
 }
@@ -145,13 +151,13 @@ pre,
 
 /* Apple-style frosted glass header */
 .apple-glass {
-  background-color: rgba(251, 251, 253, 0.82);
+  background-color: rgba(251, 251, 253, 0.86);
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
 }
 
 html.pro-dark .apple-glass {
-  background-color: rgba(22, 22, 23, 0.82);
+  background-color: rgba(22, 22, 23, 0.86);
 }
 
 /* Legacy scrollbar fallback for browsers without scrollbar-color */
