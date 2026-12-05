@@ -8,6 +8,7 @@ import StatusBar from "./StatusBar";
 import UnderstandingSummary from "./UnderstandingSummary";
 import PracticeProblem from "./PracticeProblem";
 import ConceptOverviewModal from "./ConceptOverviewModal";
+import CodingIde from "./CodingIde";
 
 function makeWelcomeMessage(problem: BinarySearchProblem): string {
   return `Welcome! I'm your Binary Search tutor. 👋
@@ -42,6 +43,7 @@ export default function TutorChat() {
   const [isLoading, setIsLoading] = useState(false);
   const [isProDark, setIsProDark] = useState(false);
   const [isGuideOpen, setIsGuideOpen] = useState(false);
+  const [activeView, setActiveView] = useState<"tutor" | "ide">("tutor");
   const [solutionTableMap, setSolutionTableMap] = useState<Record<number, IterationRow[]>>({});
   const [revealedTraceRows, setRevealedTraceRows] = useState<IterationRow[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -191,95 +193,122 @@ export default function TutorChat() {
   ];
 
   return (
-    /* Full-viewport two-column Apple-inspired layout */
+    /* Full-viewport Apple-inspired layout */
     <div
-      className="flex h-screen overflow-hidden transition-colors duration-200"
+      className="flex flex-col h-screen overflow-hidden transition-colors duration-200"
       style={{ backgroundColor: "var(--apple-bg)", color: "var(--apple-ink)" }}
     >
-
-      {/* ── LEFT: Chat column ── */}
-      <div
-        className="flex flex-col flex-1 min-w-0"
-        style={{ borderRight: "1px solid var(--apple-border)" }}
+      {/* Frosted glass Apple-style global navigation header */}
+      <header
+        className="flex-shrink-0 px-6 py-3 apple-glass z-10"
+        style={{ borderBottom: "1px solid var(--apple-border)" }}
       >
-
-        {/* Frosted glass Apple-style navigation header */}
-        <header
-          className="flex-shrink-0 px-6 py-3.5 apple-glass z-10"
-          style={{ borderBottom: "1px solid var(--apple-border)" }}
-        >
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div
-                className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold tracking-tight"
-                style={{ backgroundColor: "var(--apple-ink)", color: "var(--apple-bg)" }}
-              >
-                AI
-              </div>
-              <h1
-                className="text-[17px] font-semibold tracking-[-0.02em]"
-                style={{ color: "var(--apple-ink)" }}
-              >
-                AI Learning Companion
-              </h1>
-              <span
-                className="text-xs font-medium px-2.5 py-0.5 rounded-full"
-                style={{
-                  backgroundColor: "var(--apple-surface)",
-                  color: "var(--apple-ink)",
-                  border: "1px solid var(--apple-border)",
-                }}
-              >
-                Binary Search
-              </span>
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2.5">
+            <div
+              className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold tracking-tight"
+              style={{ backgroundColor: "var(--apple-ink)", color: "var(--apple-bg)" }}
+            >
+              AI
             </div>
+            <h1
+              className="text-[17px] font-semibold tracking-[-0.02em]"
+              style={{ color: "var(--apple-ink)" }}
+            >
+              AI Learning Companion
+            </h1>
 
-            <div className="flex items-center gap-2.5">
-              <p
-                className="hidden md:block text-xs tracking-[-0.01em]"
-                style={{ color: "var(--apple-ink-secondary)" }}
-              >
-                Teach, Don&apos;t Tell
-              </p>
+            {/* Top-level View Switcher: Socratic Tutor | Code IDE */}
+            <div
+              role="tablist"
+              aria-label="Workspace view"
+              className="flex p-0.5 rounded-full text-xs font-medium ml-2"
+              style={{
+                backgroundColor: "var(--apple-surface)",
+                border: "1px solid var(--apple-border)",
+              }}
+            >
               <button
-                type="button"
-                onClick={() => setIsGuideOpen(true)}
-                className="flex items-center gap-1 text-xs font-medium px-3 py-1 rounded-full transition-all hover:opacity-80"
+                role="tab"
+                aria-selected={activeView === "tutor"}
+                onClick={() => setActiveView("tutor")}
+                className={`px-3 py-1 rounded-full transition-all ${
+                  activeView === "tutor" ? "shadow-xs font-semibold" : "opacity-70 hover:opacity-100"
+                }`}
                 style={{
-                  backgroundColor: "var(--apple-surface)",
-                  color: "var(--apple-blue-link)",
-                  border: "1px solid var(--apple-border)",
-                }}
-              >
-                ✦ Visual Guide
-              </button>
-              <button
-                type="button"
-                onClick={handleRandomProblem}
-                className="flex items-center gap-1 text-xs font-medium px-3 py-1 rounded-full transition-all hover:opacity-80"
-                style={{
-                  backgroundColor: "var(--apple-blue)",
-                  color: "#ffffff",
-                }}
-              >
-                ↻ New Question
-              </button>
-              <button
-                type="button"
-                onClick={toggleProDark}
-                aria-pressed={isProDark}
-                className="flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full transition-all"
-                style={{
-                  backgroundColor: "var(--apple-surface)",
+                  backgroundColor: activeView === "tutor" ? "var(--apple-bg)" : "transparent",
                   color: "var(--apple-ink)",
-                  border: "1px solid var(--apple-border)",
                 }}
               >
-                <span>{isProDark ? "☀ Light" : "☾ Pro Dark"}</span>
+                💬 Tutor
+              </button>
+              <button
+                role="tab"
+                aria-selected={activeView === "ide"}
+                onClick={() => setActiveView("ide")}
+                className={`px-3 py-1 rounded-full transition-all ${
+                  activeView === "ide" ? "shadow-xs font-semibold" : "opacity-70 hover:opacity-100"
+                }`}
+                style={{
+                  backgroundColor: activeView === "ide" ? "var(--apple-bg)" : "transparent",
+                  color: "var(--apple-ink)",
+                }}
+              >
+                &lt;/&gt; Code IDE
               </button>
             </div>
           </div>
-        </header>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsGuideOpen(true)}
+              className="flex items-center gap-1 text-xs font-medium px-3 py-1 rounded-full transition-all hover:opacity-80"
+              style={{
+                backgroundColor: "var(--apple-surface)",
+                color: "var(--apple-blue-link)",
+                border: "1px solid var(--apple-border)",
+              }}
+            >
+              ✦ Visual Guide
+            </button>
+            <button
+              type="button"
+              onClick={handleRandomProblem}
+              className="flex items-center gap-1 text-xs font-medium px-3 py-1 rounded-full transition-all hover:opacity-80"
+              style={{
+                backgroundColor: "var(--apple-blue)",
+                color: "#ffffff",
+              }}
+            >
+              ↻ New Question
+            </button>
+            <button
+              type="button"
+              onClick={toggleProDark}
+              aria-pressed={isProDark}
+              className="flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full transition-all"
+              style={{
+                backgroundColor: "var(--apple-surface)",
+                color: "var(--apple-ink)",
+                border: "1px solid var(--apple-border)",
+              }}
+            >
+              <span>{isProDark ? "☀ Light" : "☾ Pro Dark"}</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {activeView === "ide" ? (
+        <CodingIde problem={activeProblem} />
+      ) : (
+        <div className="flex flex-1 min-h-0 overflow-hidden">
+          {/* ── LEFT: Chat column ── */}
+          <div
+            className="flex flex-col flex-1 min-w-0"
+            style={{ borderRight: "1px solid var(--apple-border)" }}
+          >
 
         {/* Status bar — fixed height */}
         <div
@@ -480,21 +509,23 @@ export default function TutorChat() {
         )}
       </div>
 
-      {/* ── RIGHT: Practice problem sidebar ── */}
-      <aside
-        className="flex-shrink-0 w-[350px] xl:w-[410px] overflow-y-auto transition-colors duration-200"
-        style={{ backgroundColor: "var(--apple-surface)" }}
-      >
-        <div className="p-4">
-          <PracticeProblem
-            problem={activeProblem}
-            revealedRows={revealedTraceRows}
-            isComplete={session.isRunComplete}
-            onSelectProblem={switchProblem}
-            onRandomProblem={handleRandomProblem}
-          />
+          {/* ── RIGHT: Practice problem sidebar ── */}
+          <aside
+            className="flex-shrink-0 w-[350px] xl:w-[410px] overflow-y-auto transition-colors duration-200"
+            style={{ backgroundColor: "var(--apple-surface)" }}
+          >
+            <div className="p-4">
+              <PracticeProblem
+                problem={activeProblem}
+                revealedRows={revealedTraceRows}
+                isComplete={session.isRunComplete}
+                onSelectProblem={switchProblem}
+                onRandomProblem={handleRandomProblem}
+              />
+            </div>
+          </aside>
         </div>
-      </aside>
+      )}
 
       <ConceptOverviewModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} />
     </div>
