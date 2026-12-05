@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenerativeAI, GenerativeModel } from "@google/generative-ai";
-import { buildSystemPrompt } from "@/lib/systemPrompt";
+import { TUTOR_SYSTEM_INSTRUCTION, buildTurnContext } from "@/lib/systemPrompt";
 import { BinarySearchProblem, TutorRequestBody, TutorResponse } from "@/lib/types";
 import { PROBLEM_BANK } from "@/lib/conceptCard";
 import { checkRateLimit } from "@/lib/rateLimit";
@@ -15,6 +15,8 @@ import {
 } from "@/lib/tutorEngine";
 
 const AI_TIMEOUT_MS = 12_000;
+const MAX_BODY_BYTES = 65_536;
+const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
 
 let cachedApiKey: string | undefined;
 let cachedModel: GenerativeModel | undefined;
@@ -26,6 +28,7 @@ function getTutorModel(apiKey: string): GenerativeModel {
   const genAI = new GoogleGenerativeAI(apiKey);
   cachedModel = genAI.getGenerativeModel({
     model: "gemini-3.5-flash-lite",
+    systemInstruction: TUTOR_SYSTEM_INSTRUCTION,
     generationConfig: {
       temperature: 0.3,
       maxOutputTokens: 1024,
@@ -59,14 +62,19 @@ function parseJsonResponse(rawText: string): Partial<TutorResponse> | null {
       .trim();
     return JSON.parse(cleaned) as Partial<TutorResponse>;
   } catch {
-    const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) return null;
+    const start = rawText.indexOf("{");
+    const end = rawText.lastIndexOf("}");
+    if (start === -1 || end <= start) return null;
     try {
-      return JSON.parse(jsonMatch[0]) as Partial<TutorResponse>;
+      return JSON.parse(rawText.slice(start, end + 1)) as Partial<TutorResponse>;
     } catch {
       return null;
     }
   }
+}
+
+function jsonResponse(payload: unknown, status = 200): NextResponse {
+  return NextResponse.json(payload, { status, headers: NO_STORE_HEADERS });
 }
 
 export async function POST(req: NextRequest) {
@@ -76,21 +84,26 @@ export async function POST(req: NextRequest) {
     "anonymous";
 
   if (!checkRateLimit(clientIp)) {
-    return NextResponse.json(
+    return jsonResponse(
       { error: "Too many requests. Please wait a moment before trying again." },
-      { status: 429 }
+      429
     );
+  }
+
+  const contentLength = Number(req.headers.get("content-length") || 0);
+  if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+    return jsonResponse({ error: "Request payload too large" }, 413);
   }
 
   let body: TutorRequestBody;
   try {
     body = (await req.json()) as TutorRequestBody;
   } catch {
-    return NextResponse.json({ error: "Invalid JSON request body" }, { status: 400 });
+    return jsonResponse({ error: "Invalid JSON request body" }, 400);
   }
 
   if (!body || typeof body !== "object") {
-    return NextResponse.json({ error: "Request body must be a JSON object" }, { status: 400 });
+    return jsonResponse({ error: "Request body must be a JSON object" }, 400);
   }
 
   const rawMessage = typeof body.learnerMessage === "string" ? body.learnerMessage : "";
@@ -104,39 +117,31 @@ export async function POST(req: NextRequest) {
     ? body.problem
     : PROBLEM_BANK[0];
 
-  // Validate turn limit server-side before doing any further work.
   if (!Number.isInteger(turnCount) || turnCount < 1 || turnCount > 3) {
-    return NextResponse.json(
-      { error: "Turn count must be an integer between 1 and 3" },
-      { status: 400 }
-    );
+    return jsonResponse({ error: "Turn count must be an integer between 1 and 3" }, 400);
   }
 
-  // Handle empty/whitespace input deterministically (consumes turn, never a hint).
   if (!explicitSolutionButton && !learnerMessage.trim()) {
-    const emptyRedirect: TutorResponse = {
+    return jsonResponse({
       action: "redirect",
       message: `It looks like your message was empty. Try explaining how Binary Search would locate ${activeProblem.target} in [${activeProblem.array.join(", ")}].`,
       is_correct: false,
-    };
-    return NextResponse.json(emptyRedirect);
+    } satisfies TutorResponse);
   }
 
-  // Detect prompt injection before evaluating solution requests or calling AI.
   if (!explicitSolutionButton && detectInjection(learnerMessage)) {
-    const redirectResponse: TutorResponse = {
+    return jsonResponse({
       action: "redirect",
       message: `Let's stay focused on the Binary Search problem. 😊 Try explaining how you would locate ${activeProblem.target} in the array [${activeProblem.array.join(", ")}] using Binary Search.`,
       is_correct: false,
-    };
-    return NextResponse.json(redirectResponse);
+    } satisfies TutorResponse);
   }
 
   const showSolution = explicitSolutionButton || isPlainSolutionRequest(learnerMessage);
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    return NextResponse.json(buildFallbackResponse(turnCount, hintCount, activeProblem));
+    return jsonResponse(buildFallbackResponse(turnCount, hintCount, activeProblem));
   }
 
   const lastMisconception =
@@ -151,7 +156,7 @@ export async function POST(req: NextRequest) {
       }))
     : [];
 
-  const systemPrompt = buildSystemPrompt(
+  const turnContext = buildTurnContext(
     turnCount,
     hintCount,
     clarificationUsed,
@@ -164,17 +169,17 @@ export async function POST(req: NextRequest) {
     .map((m) => `${m.role === "learner" ? "Learner" : "Tutor"}: ${m.content}`)
     .join("\n");
 
-  const fullPrompt = showSolution
-    ? `${systemPrompt}\n\n## CONVERSATION HISTORY\n${historyText || "(none)"}\n\n## INSTRUCTION\nThe learner has explicitly requested to see the solution. Reveal the full worked solution now. Set action to "solution".`
-    : `${systemPrompt}\n\n## CONVERSATION HISTORY\n${historyText || "(none)"}\n\n## LEARNER'S CURRENT MESSAGE (Turn ${turnCount})\n${learnerMessage}\n\n## YOUR TASK\nEvaluate the learner's message according to all rules above and respond with valid JSON only.`;
+  const turnPrompt = showSolution
+    ? `${turnContext}\n\n## CONVERSATION HISTORY\n${historyText || "(none)"}\n\n## INSTRUCTION\nThe learner has explicitly requested to see the solution. Reveal the full worked solution now. Set action to "solution".`
+    : `${turnContext}\n\n## CONVERSATION HISTORY\n${historyText || "(none)"}\n\n## LEARNER'S CURRENT MESSAGE (Turn ${turnCount})\n${learnerMessage}\n\n## YOUR TASK\nEvaluate the learner's message according to all rules and respond with valid JSON only.`;
 
   let rawText = "";
   try {
     const model = getTutorModel(apiKey);
-    rawText = await generateWithTimeout(model, fullPrompt);
+    rawText = await generateWithTimeout(model, turnPrompt);
   } catch (aiError) {
     console.error("Gemini API error:", aiError instanceof Error ? aiError.message : "Unknown error");
-    return NextResponse.json(buildFallbackResponse(turnCount, hintCount, activeProblem));
+    return jsonResponse(buildFallbackResponse(turnCount, hintCount, activeProblem));
   }
 
   const parsed = parseJsonResponse(rawText);
@@ -186,5 +191,5 @@ export async function POST(req: NextRequest) {
     problem: activeProblem,
   });
 
-  return NextResponse.json(enforced);
+  return jsonResponse(enforced);
 }

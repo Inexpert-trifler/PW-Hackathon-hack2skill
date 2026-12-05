@@ -25,7 +25,7 @@
 | AI Model | Google Gemini 3.5 Flash Lite (`@google/generative-ai`) | Fast, free-tier compatible, structured JSON output (`responseMimeType: "application/json"`) |
 | Backend Proxy | Next.js Route Handler (`/api/tutor`) | Keeps `GEMINI_API_KEY` strictly on the server; enforces turn/hint/label rules |
 | Code Sandbox | Browser Web Worker (`Blob` + `1500ms` timeout) | Isolates learner JS from DOM, `fetch`, `localStorage`, and server |
-| Testing | Jest + `ts-jest` | 55 automated unit & API route tests covering state machine, injection detection, solver, rate limiter, and route fallbacks |
+| Testing | Jest + `ts-jest` | 57 automated unit & API route tests covering state machine, injection detection, solver, rate limiter, sandbox builder, and route fallbacks |
 
 ---
 
@@ -92,10 +92,11 @@ npm run build
 ## Architecture & Performance
 
 - **Modular Structure:**
-  - `hooks/useTutorSession.ts` — Session state, AbortController request cancellation, and problem switching.
+  - `hooks/useTutorSession.ts` — `useReducer`-driven session state, `AbortController` request cancellation, and problem switching.
   - `lib/tutorEngine.ts` — Shared prompt-injection detection, plain solution request parsing, input validation, and server-side state-machine enforcement.
+  - `lib/codeSandbox.ts` — Isolated Web Worker executor and deterministic PDF/custom test case builder.
   - `lib/conceptCard.ts` — Concept Card source of truth, problem bank, and memoized `solveBinarySearch`.
-  - `components/` — Single-responsibility, `React.memo`-optimized UI modules (`HeaderNav`, `HeroBanner`, `ChatInput`, `ChatMessage`, `StatusBar`, `PracticeProblem`, `ArrayVisualizer`, `UnderstandingSummary`), with `CodingIde` and `ConceptOverviewModal` code-split via `next/dynamic`.
+  - `components/` — Single-responsibility, `React.memo`-optimized UI modules (`HeaderNav`, `HeroBanner`, `ChatInput`, `ChatMessage`, `StatusBar`, `PracticeProblem`, `ArrayVisualizer`, `IdeResultsPanel`, `UnderstandingSummary`), with `CodingIde` and `ConceptOverviewModal` code-split via `next/dynamic`.
 
 ---
 

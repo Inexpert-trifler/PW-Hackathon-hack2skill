@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
+import { useReducer, useCallback, useRef, useEffect } from "react";
 import {
   BinarySearchProblem,
+  ChatMessage,
   IterationRow,
   SessionState,
   TutorRequestBody,
@@ -26,153 +27,204 @@ function makeInitialSession(problem: BinarySearchProblem, timestamp = 0): Sessio
     hintCount: 0,
     clarificationUsed: false,
     isRunComplete: false,
-    messages: [
-      {
-        role: "tutor",
-        content: makeWelcomeMessage(problem),
-        timestamp,
-      },
-    ],
+    messages: [{ role: "tutor", content: makeWelcomeMessage(problem), timestamp }],
   };
+}
+
+interface TutorHookState {
+  activeProblem: BinarySearchProblem;
+  session: SessionState;
+  isLoading: boolean;
+  solutionTableMap: Record<number, IterationRow[]>;
+  revealedTraceRows: IterationRow[];
+}
+
+type TutorAction =
+  | { type: "SWITCH_PROBLEM"; problem: BinarySearchProblem; timestamp: number }
+  | { type: "START_TURN"; turnCount: number; learnerMessage: ChatMessage }
+  | { type: "COMPLETE_TURN"; response: TutorResponse; tutorMessageIndex: number; timestamp: number }
+  | { type: "ERROR_TURN"; timestamp: number }
+  | { type: "ABORT_LOADING" };
+
+function tutorReducer(state: TutorHookState, action: TutorAction): TutorHookState {
+  switch (action.type) {
+    case "SWITCH_PROBLEM":
+      return {
+        activeProblem: action.problem,
+        session: makeInitialSession(action.problem, action.timestamp),
+        isLoading: false,
+        solutionTableMap: {},
+        revealedTraceRows: [],
+      };
+    case "START_TURN":
+      return {
+        ...state,
+        isLoading: true,
+        session: {
+          ...state.session,
+          turnCount: action.turnCount,
+          messages: [...state.session.messages, action.learnerMessage],
+        },
+      };
+    case "COMPLETE_TURN": {
+      const { response, tutorMessageIndex, timestamp } = action;
+      const newHintCount =
+        response.action === "hint" ? state.session.hintCount + 1 : state.session.hintCount;
+      const newClarificationUsed =
+        response.action === "clarify" ? true : state.session.clarificationUsed;
+      const isRunComplete =
+        response.action === "summary" || response.action === "solution";
+
+      const nextSolutionTableMap = response.solution_table
+        ? { ...state.solutionTableMap, [tutorMessageIndex]: response.solution_table }
+        : state.solutionTableMap;
+
+      return {
+        ...state,
+        isLoading: false,
+        solutionTableMap: nextSolutionTableMap,
+        revealedTraceRows: response.solution_table ?? state.revealedTraceRows,
+        session: {
+          ...state.session,
+          hintCount: newHintCount,
+          clarificationUsed: newClarificationUsed,
+          isRunComplete,
+          understanding_label: response.understanding_label,
+          next_step: response.next_step,
+          lastMisconception: response.misconception,
+          messages: [
+            ...state.session.messages,
+            { role: "tutor", content: response.message, timestamp },
+          ],
+        },
+      };
+    }
+    case "ERROR_TURN":
+      return {
+        ...state,
+        isLoading: false,
+        session: {
+          ...state.session,
+          messages: [
+            ...state.session.messages,
+            {
+              role: "tutor",
+              content: "⚠️ Something went wrong. Please try again.",
+              timestamp: action.timestamp,
+            },
+          ],
+        },
+      };
+    case "ABORT_LOADING":
+      return { ...state, isLoading: false };
+    default:
+      return state;
+  }
 }
 
 /** Custom hook encapsulating Socratic tutoring session state and API orchestration. */
 export function useTutorSession() {
-  const [activeProblem, setActiveProblem] = useState<BinarySearchProblem>(PROBLEM_BANK[0]);
-  const [session, setSession] = useState<SessionState>(() => makeInitialSession(PROBLEM_BANK[0], 0));
-  const [isLoading, setIsLoading] = useState(false);
-  const [solutionTableMap, setSolutionTableMap] = useState<Record<number, IterationRow[]>>({});
-  const [revealedTraceRows, setRevealedTraceRows] = useState<IterationRow[]>([]);
+  const [state, dispatch] = useReducer(tutorReducer, undefined, () => ({
+    activeProblem: PROBLEM_BANK[0],
+    session: makeInitialSession(PROBLEM_BANK[0], 0),
+    isLoading: false,
+    solutionTableMap: {},
+    revealedTraceRows: [],
+  }));
+
+  const stateRef = useRef(state);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
   const abortRef = useRef<AbortController | null>(null);
+  useEffect(() => {
+    return () => abortRef.current?.abort();
+  }, []);
 
   const switchProblem = useCallback((nextProblem: BinarySearchProblem) => {
     abortRef.current?.abort();
-    setActiveProblem(nextProblem);
-    setSession(makeInitialSession(nextProblem, Date.now()));
-    setSolutionTableMap({});
-    setRevealedTraceRows([]);
-    setIsLoading(false);
+    dispatch({ type: "SWITCH_PROBLEM", problem: nextProblem, timestamp: Date.now() });
   }, []);
 
   const handleStartNewRun = useCallback(() => {
-    switchProblem(activeProblem);
-  }, [activeProblem, switchProblem]);
+    switchProblem(stateRef.current.activeProblem);
+  }, [switchProblem]);
 
   const handleRandomProblem = useCallback(() => {
     switchProblem(generateRandomProblem());
   }, [switchProblem]);
 
-  const submitMessage = useCallback(
-    async (messageText: string, showSolution = false) => {
-      if (session.isRunComplete || isLoading || session.turnCount >= 3) return;
+  const submitMessage = useCallback(async (messageText: string, showSolution = false) => {
+    const current = stateRef.current;
+    if (current.session.isRunComplete || current.isLoading || current.session.turnCount >= 3) {
+      return;
+    }
 
-      const newTurnCount = session.turnCount + 1;
-      const trimmed = messageText.trim();
-      const learnerDisplay = showSolution
-        ? "_(You requested the solution)_"
-        : trimmed || "_(Empty response submitted)_";
+    const newTurnCount = current.session.turnCount + 1;
+    const trimmed = messageText.trim();
+    const learnerDisplay = showSolution
+      ? "_(You requested the solution)_"
+      : trimmed || "_(Empty response submitted)_";
 
-      const newMessages = [
-        ...session.messages,
-        {
-          role: showSolution ? ("tutor" as const) : ("learner" as const),
-          content: learnerDisplay,
-          timestamp: Date.now(),
-        },
-      ];
+    const learnerMsg: ChatMessage = {
+      role: showSolution ? "tutor" : "learner",
+      content: learnerDisplay,
+      timestamp: Date.now(),
+    };
 
-      setSession((prev) => ({ ...prev, turnCount: newTurnCount, messages: newMessages }));
-      setIsLoading(true);
+    const historySnapshot = current.session.messages;
+    const tutorMessageIndex = historySnapshot.length + 1;
 
-      abortRef.current?.abort();
-      const controller = new AbortController();
-      abortRef.current = controller;
+    dispatch({ type: "START_TURN", turnCount: newTurnCount, learnerMessage: learnerMsg });
 
-      try {
-        const requestBody: TutorRequestBody = {
-          learnerMessage: trimmed,
-          turnCount: newTurnCount,
-          hintCount: session.hintCount,
-          clarificationUsed: session.clarificationUsed,
-          conversationHistory: session.messages,
-          lastMisconception: session.lastMisconception,
-          showSolution,
-          problem: activeProblem,
-        };
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
 
-        const res = await fetch("/api/tutor", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(requestBody),
-          signal: controller.signal,
-        });
+    try {
+      const requestBody: TutorRequestBody = {
+        learnerMessage: trimmed,
+        turnCount: newTurnCount,
+        hintCount: current.session.hintCount,
+        clarificationUsed: current.session.clarificationUsed,
+        conversationHistory: historySnapshot,
+        lastMisconception: current.session.lastMisconception,
+        showSolution,
+        problem: current.activeProblem,
+      };
 
-        if (!res.ok) throw new Error(`API error: ${res.status}`);
+      const res = await fetch("/api/tutor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(requestBody),
+        signal: controller.signal,
+      });
 
-        const tutorResponse: TutorResponse = await res.json();
+      if (!res.ok) throw new Error(`API error: ${res.status}`);
 
-        const newHintCount =
-          tutorResponse.action === "hint" ? session.hintCount + 1 : session.hintCount;
-        const newClarificationUsed =
-          tutorResponse.action === "clarify" ? true : session.clarificationUsed;
-        const isRunComplete =
-          tutorResponse.action === "summary" ||
-          tutorResponse.action === "solution" ||
-          showSolution;
-
-        const tutorMsg = {
-          role: "tutor" as const,
-          content: tutorResponse.message,
-          timestamp: Date.now(),
-        };
-
-        const tutorMsgIndex = newMessages.length;
-        if (tutorResponse.solution_table) {
-          setSolutionTableMap((prev) => ({
-            ...prev,
-            [tutorMsgIndex]: tutorResponse.solution_table!,
-          }));
-          setRevealedTraceRows(tutorResponse.solution_table);
-        }
-
-        setSession((prev) => ({
-          ...prev,
-          turnCount: newTurnCount,
-          hintCount: newHintCount,
-          clarificationUsed: newClarificationUsed,
-          isRunComplete,
-          understanding_label: tutorResponse.understanding_label,
-          next_step: tutorResponse.next_step,
-          lastMisconception: tutorResponse.misconception,
-          messages: [...newMessages, tutorMsg],
-        }));
-      } catch (err) {
-        if (err instanceof DOMException && err.name === "AbortError") return;
-        setSession((prev) => ({
-          ...prev,
-          messages: [
-            ...newMessages,
-            {
-              role: "tutor",
-              content: "⚠️ Something went wrong. Please try again.",
-              timestamp: Date.now(),
-            },
-          ],
-          turnCount: newTurnCount,
-        }));
-      } finally {
-        setIsLoading(false);
+      const tutorResponse: TutorResponse = await res.json();
+      dispatch({
+        type: "COMPLETE_TURN",
+        response: tutorResponse,
+        tutorMessageIndex,
+        timestamp: Date.now(),
+      });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        dispatch({ type: "ABORT_LOADING" });
+        return;
       }
-    },
-    [activeProblem, isLoading, session]
-  );
+      dispatch({ type: "ERROR_TURN", timestamp: Date.now() });
+    }
+  }, []);
 
   return {
-    activeProblem,
-    session,
-    isLoading,
-    solutionTableMap,
-    revealedTraceRows,
+    activeProblem: state.activeProblem,
+    session: state.session,
+    isLoading: state.isLoading,
+    solutionTableMap: state.solutionTableMap,
+    revealedTraceRows: state.revealedTraceRows,
     switchProblem,
     handleStartNewRun,
     handleRandomProblem,

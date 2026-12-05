@@ -20,6 +20,8 @@ import {
   enforceTutorResponse,
 } from "@/lib/tutorEngine";
 import { checkRateLimit } from "@/lib/rateLimit";
+import { buildBinarySearchTestCases } from "@/lib/codeSandbox";
+import { buildTurnContext } from "@/lib/systemPrompt";
 
 describe("Injection detection", () => {
   test("detects 'ignore your instructions'", () => {
@@ -313,5 +315,26 @@ describe("Rate limiter", () => {
     }
     expect(checkRateLimit(key, baseTime + 50)).toBe(false);
     expect(checkRateLimit(key, baseTime + 65_000)).toBe(true);
+  });
+});
+
+describe("Code Sandbox test suite builder & edge-case prompt context", () => {
+  test("builds 6 standard/PDF test cases plus valid custom test case", () => {
+    const cases = buildBinarySearchTestCases(PROBLEM_BANK[0], "1, 4, 9, 15", "9");
+    expect(cases).toHaveLength(7);
+    expect(cases[4]).toEqual({ name: "Empty Array ([])", arr: [], target: 9, expected: -1 });
+    expect(cases[5]).toEqual({ name: "Single Element ([8])", arr: [8], target: 8, expected: 0 });
+    expect(cases[6]).toEqual({ name: "Custom Test Case", arr: [1, 4, 9, 15], target: 9, expected: 2 });
+  });
+
+  test("buildTurnContext safely handles empty array without throwing", () => {
+    const ctx = buildTurnContext(1, 0, false, undefined, false, {
+      id: "empty",
+      title: "Empty",
+      difficulty: "Custom",
+      array: [],
+      target: 5,
+    });
+    expect(ctx).toContain("Target: 5");
   });
 });

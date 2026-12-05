@@ -14,10 +14,12 @@ interface Props {
   onOpenIde?: () => void;
 }
 
+const EMPTY_ROWS: IterationRow[] = [];
+
 /** Practice problem sidebar with problem switcher, live visualizer, and reference tabs. */
 const PracticeProblem = memo(function PracticeProblem({
   problem,
-  revealedRows = [],
+  revealedRows = EMPTY_ROWS,
   isComplete = false,
   onSelectProblem,
   onRandomProblem,
@@ -31,8 +33,8 @@ const PracticeProblem = memo(function PracticeProblem({
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
 
   const sandboxRows = useMemo(
-    () => solveBinarySearch(array, sandboxTarget).iterations,
-    [array, sandboxTarget]
+    () => (mode === "sandbox" ? solveBinarySearch(array, sandboxTarget).iterations : EMPTY_ROWS),
+    [mode, array, sandboxTarget]
   );
 
   const activeRows = mode === "sandbox" ? sandboxRows : revealedRows;
