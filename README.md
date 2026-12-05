@@ -100,7 +100,7 @@ npx vercel
 - **API Key Protection:** `GEMINI_API_KEY` is server-only and `.env*` is gitignored.
 - **Input Validation & Rate Limiting:** `/api/tutor` validates JSON payloads, bounds message length (`2000` chars), conversation history (`10` items), validates sorted array inputs, and applies per-IP sliding-window rate limiting (`lib/rateLimit.ts`).
 - **Sandboxed Code Execution:** The Coding IDE runs user code inside an isolated Web Worker with `fetch`, `XMLHttpRequest`, `WebSocket`, `importScripts`, `indexedDB`, and `caches` blocked and a `1500ms` timeout.
-- **Security Headers:** Strict `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, and `Permissions-Policy` configured in `next.config.ts`.
+- **Security Headers:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, and `Permissions-Policy` configured in `next.config.ts`.
 - **Zero PII Collection:** No user accounts, logins, or personal student data are collected or stored.
 
 ---

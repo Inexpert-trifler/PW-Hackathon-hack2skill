@@ -19,7 +19,7 @@ import {
   buildFallbackResponse,
   enforceTutorResponse,
 } from "@/lib/tutorEngine";
-import { checkRateLimit } from "@/lib/rateLimit";
+import { checkRateLimit, MAX_REQUESTS_PER_WINDOW } from "@/lib/rateLimit";
 import {
   buildBinarySearchTestCases,
   runInSandboxedWorker,
@@ -314,7 +314,7 @@ describe("Rate limiter", () => {
   test("allows requests within window and blocks above limit", () => {
     const key = `test-ip-${Date.now()}`;
     const baseTime = 1_000_000;
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < MAX_REQUESTS_PER_WINDOW; i++) {
       expect(checkRateLimit(key, baseTime + i)).toBe(true);
     }
     expect(checkRateLimit(key, baseTime + 50)).toBe(false);

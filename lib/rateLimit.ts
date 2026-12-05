@@ -3,7 +3,7 @@ interface RateEntry {
 }
 
 const WINDOW_MS = 60_000;
-const MAX_REQUESTS_PER_WINDOW = 30;
+export const MAX_REQUESTS_PER_WINDOW = 200;
 const MAX_TRACKED_KEYS = 500;
 const store = new Map<string, RateEntry>();
 

@@ -17,6 +17,7 @@ jest.mock("@google/generative-ai", () => ({
 
 import { POST } from "@/app/api/tutor/route";
 import { PROBLEM_BANK } from "@/lib/conceptCard";
+import { MAX_REQUESTS_PER_WINDOW } from "@/lib/rateLimit";
 
 function makeRequest(body: unknown, ip = "127.0.0.1"): NextRequest {
   return new NextRequest("http://localhost:3000/api/tutor", {
@@ -313,9 +314,9 @@ describe("/api/tutor route handler", () => {
     expect(data.understanding_label).toBe("Getting Started");
   });
 
-  test("enforces 429 rate limiting after 30 requests from same IP", async () => {
+  test("enforces 429 rate limiting after window limit from same IP", async () => {
     const ip = "10.0.0.99";
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < MAX_REQUESTS_PER_WINDOW; i++) {
       const r = await POST(
         makeRequest(
           { learnerMessage: "   ", turnCount: 1, hintCount: 0, clarificationUsed: false, conversationHistory: [] },
