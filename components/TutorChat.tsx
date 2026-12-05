@@ -55,16 +55,6 @@ export default function TutorChat() {
     document.documentElement.classList.toggle("pro-dark", next);
   };
 
-  // Stamp welcome message timestamp on client only
-  useEffect(() => {
-    setSession((prev) => ({
-      ...prev,
-      messages: prev.messages.map((m, i) =>
-        i === 0 ? { ...m, timestamp: Date.now() } : m
-      ),
-    }));
-  }, []);
-
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [session.messages, isLoading]);

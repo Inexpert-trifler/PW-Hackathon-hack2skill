@@ -1,11 +1,18 @@
 "use client";
 
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { BinarySearchProblem } from "@/lib/types";
 import { solveBinarySearch } from "@/lib/conceptCard";
 
 interface Props {
   problem: BinarySearchProblem;
+}
+
+interface TestCase {
+  name: string;
+  arr: number[];
+  target: number;
+  expected: number;
 }
 
 interface TestResult {
@@ -50,15 +57,127 @@ const SKELETON_CODE = `function binarySearch(arr, target) {
   return -1;
 }`;
 
+const WORKER_TIMEOUT_MS = 1500;
+
+function runInSandboxedWorker(
+  code: string,
+  testCases: TestCase[]
+): Promise<{ results: TestResult[]; logs: string[]; error?: string }> {
+  return new Promise((resolve) => {
+    const workerSource = `
+      "use strict";
+      // Restrict network and worker import capabilities inside sandbox
+      const blocked = () => { throw new Error("Network/external access is disabled in sandbox"); };
+      try { self.fetch = blocked; } catch {}
+      try { self.XMLHttpRequest = blocked; } catch {}
+      try { self.WebSocket = blocked; } catch {}
+      try { self.importScripts = blocked; } catch {}
+
+      self.onmessage = function(e) {
+        const { code, testCases } = e.data;
+        const logs = [];
+        const sandboxConsole = {
+          log: function() {
+            const parts = Array.prototype.slice.call(arguments).map(function(a) {
+              try { return typeof a === "object" ? JSON.stringify(a) : String(a); }
+              catch { return String(a); }
+            });
+            if (logs.length < 200) logs.push(parts.join(" "));
+          }
+        };
+
+        try {
+          const factory = new Function(
+            "console",
+            '"use strict";\\n' + code + '\\nif (typeof binarySearch !== "function") { throw new Error("Please define function binarySearch(arr, target)"); }\\nreturn binarySearch;'
+          );
+          const userFn = factory(sandboxConsole);
+          const results = testCases.map(function(tc) {
+            const t0 = performance.now();
+            let actualVal;
+            let passed = false;
+            try {
+              actualVal = userFn(tc.arr.slice(), tc.target);
+              passed = actualVal === tc.expected;
+            } catch (err) {
+              actualVal = err && err.message ? err.message : "Runtime error";
+              passed = false;
+            }
+            const t1 = performance.now();
+            return {
+              name: tc.name,
+              input: "([" + tc.arr.join(", ") + "], " + tc.target + ")",
+              expected: tc.expected,
+              actual: String(actualVal),
+              passed: passed,
+              timeMs: Number((t1 - t0).toFixed(2))
+            };
+          });
+          self.postMessage({ results: results, logs: logs });
+        } catch (err) {
+          self.postMessage({
+            results: [],
+            logs: logs,
+            error: err && err.message ? err.message : "Syntax or runtime error"
+          });
+        }
+      };
+    `;
+
+    const blob = new Blob([workerSource], { type: "application/javascript" });
+    const url = URL.createObjectURL(blob);
+    const worker = new Worker(url);
+
+    const timer = setTimeout(() => {
+      worker.terminate();
+      URL.revokeObjectURL(url);
+      resolve({
+        results: [],
+        logs: [],
+        error: `Execution timed out (${WORKER_TIMEOUT_MS}ms) — check for an infinite loop.`,
+      });
+    }, WORKER_TIMEOUT_MS);
+
+    worker.onmessage = (ev) => {
+      clearTimeout(timer);
+      worker.terminate();
+      URL.revokeObjectURL(url);
+      resolve(ev.data);
+    };
+
+    worker.onerror = (ev) => {
+      clearTimeout(timer);
+      worker.terminate();
+      URL.revokeObjectURL(url);
+      resolve({
+        results: [],
+        logs: [],
+        error: ev.message || "Worker execution error",
+      });
+    };
+
+    worker.postMessage({ code, testCases });
+  });
+}
+
 export default function CodingIde({ problem }: Props) {
   const [code, setCode] = useState<string>(SKELETON_CODE);
   const [results, setResults] = useState<TestResult[]>([]);
   const [logs, setLogs] = useState<string[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isRunning, setIsRunning] = useState(false);
   const [customArray, setCustomArray] = useState<string>("1, 4, 9, 15, 22, 30");
   const [customTarget, setCustomTarget] = useState<string>("15");
   const [hasRun, setHasRun] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const lineCount = useMemo(() => code.split("\n").length, [code]);
 
@@ -67,108 +186,73 @@ export default function CodingIde({ problem }: Props) {
     [problem.array, problem.target]
   );
 
-  const runTests = () => {
+  const runTests = async () => {
+    setIsRunning(true);
     setErrorMsg(null);
-    const capturedLogs: string[] = [];
 
-    const mockConsole = {
-      log: (...args: unknown[]) => {
-        capturedLogs.push(
-          args
-            .map((a) => (typeof a === "object" ? JSON.stringify(a) : String(a)))
-            .join(" ")
-        );
+    const parsedCustomArr = customArray
+      .split(",")
+      .map((s) => Number(s.trim()))
+      .filter((n) => !Number.isNaN(n));
+    const parsedCustomTarget = Number(customTarget.trim());
+
+    const testCases: TestCase[] = [
+      {
+        name: `Active: ${problem.title}`,
+        arr: problem.array,
+        target: problem.target,
+        expected: activeSolved.final_index,
       },
-    };
+      {
+        name: "First Element Boundary",
+        arr: [2, 5, 9, 14, 18, 21, 27],
+        target: 2,
+        expected: 0,
+      },
+      {
+        name: "Last Element Boundary",
+        arr: [2, 5, 9, 14, 18, 21, 27],
+        target: 27,
+        expected: 6,
+      },
+      {
+        name: "Target Absent (-1)",
+        arr: [1, 4, 7, 10, 13],
+        target: 6,
+        expected: -1,
+      },
+      {
+        name: "Empty Array ([])",
+        arr: [],
+        target: 9,
+        expected: -1,
+      },
+      {
+        name: "Single Element ([8])",
+        arr: [8],
+        target: 8,
+        expected: 0,
+      },
+    ];
 
-    try {
-      const factory = new Function(
-        "console",
-        `"use strict";\n${code}\nif (typeof binarySearch !== "function") { throw new Error("Please define function binarySearch(arr, target)"); }\nreturn binarySearch;`
-      );
-      const userFn = factory(mockConsole) as (arr: number[], target: number) => number;
-
-      // Build test suite including active problem + standard edge cases + custom case
-      const parsedCustomArr = customArray
-        .split(",")
-        .map((s) => Number(s.trim()))
-        .filter((n) => !Number.isNaN(n));
-      const parsedCustomTarget = Number(customTarget.trim());
-
-      const testCases: { name: string; arr: number[]; target: number; expected: number }[] = [
-        {
-          name: `Active: ${problem.title}`,
-          arr: problem.array,
-          target: problem.target,
-          expected: activeSolved.final_index,
-        },
-        {
-          name: "First Element Boundary",
-          arr: [2, 5, 8, 12, 16],
-          target: 2,
-          expected: 0,
-        },
-        {
-          name: "Last Element Boundary",
-          arr: [2, 5, 8, 12, 16],
-          target: 16,
-          expected: 4,
-        },
-        {
-          name: "Target Absent (-1)",
-          arr: [2, 5, 8, 12, 16],
-          target: 10,
-          expected: -1,
-        },
-        {
-          name: "Single Element Match",
-          arr: [42],
-          target: 42,
-          expected: 0,
-        },
-      ];
-
-      if (parsedCustomArr.length > 0 && !Number.isNaN(parsedCustomTarget)) {
-        const customExpected = solveBinarySearch(parsedCustomArr, parsedCustomTarget).final_index;
-        testCases.push({
-          name: "Custom Test Case",
-          arr: parsedCustomArr,
-          target: parsedCustomTarget,
-          expected: customExpected,
-        });
-      }
-
-      const nextResults: TestResult[] = testCases.map((tc) => {
-        const t0 = performance.now();
-        let actualVal: unknown;
-        let passed = false;
-        try {
-          actualVal = userFn([...tc.arr], tc.target);
-          passed = actualVal === tc.expected;
-        } catch (err) {
-          actualVal = err instanceof Error ? err.message : "Runtime error";
-          passed = false;
-        }
-        const t1 = performance.now();
-        return {
-          name: tc.name,
-          input: `([${tc.arr.join(", ")}], ${tc.target})`,
-          expected: tc.expected,
-          actual: String(actualVal),
-          passed,
-          timeMs: Number((t1 - t0).toFixed(2)),
-        };
+    if (parsedCustomArr.length > 0 && !Number.isNaN(parsedCustomTarget)) {
+      const customExpected = solveBinarySearch(parsedCustomArr, parsedCustomTarget).final_index;
+      testCases.push({
+        name: "Custom Test Case",
+        arr: parsedCustomArr,
+        target: parsedCustomTarget,
+        expected: customExpected,
       });
-
-      setResults(nextResults);
-      setLogs(capturedLogs);
-      setHasRun(true);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Syntax or runtime error");
-      setResults([]);
-      setLogs(capturedLogs);
-      setHasRun(true);
     }
+
+    const outcome = await runInSandboxedWorker(code, testCases);
+    if (!isMountedRef.current) return;
+
+    setResults(outcome.results);
+    setLogs(outcome.logs);
+    setErrorMsg(outcome.error ?? null);
+    setHasRun(true);
+    setIsRunning(false);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -212,9 +296,15 @@ export default function CodingIde({ problem }: Props) {
             <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded-full bg-[#1d1d1f] text-[#f5f5f7]">
               binarySearch.js
             </span>
-            <span className="text-xs" style={{ color: "var(--apple-ink-secondary)" }}>
-              Target: <strong className="font-mono">{problem.target}</strong> in{" "}
-              <code className="font-mono">[{problem.array.join(", ")}]</code>
+            <span
+              className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+              style={{
+                backgroundColor: "var(--apple-surface)",
+                color: "var(--apple-ink-secondary)",
+                border: "1px solid var(--apple-border)",
+              }}
+            >
+              Isolated Worker Sandbox
             </span>
           </div>
 
@@ -251,18 +341,18 @@ export default function CodingIde({ problem }: Props) {
             </button>
             <button
               type="button"
+              disabled={isRunning}
               onClick={runTests}
-              className="text-xs font-semibold px-4 py-1.5 rounded-full text-white transition-all active:scale-[0.98]"
-              style={{ backgroundColor: "#30d158" }}
+              className="text-xs font-semibold px-4 py-1.5 rounded-full text-white transition-all active:scale-[0.98] disabled:opacity-50"
+              style={{ backgroundColor: "#1d7a34" }}
             >
-              ▶ Run Tests (⌘↵)
+              {isRunning ? "Running..." : "▶ Run Tests (⌘↵)"}
             </button>
           </div>
         </div>
 
         {/* Code Area with Line Numbers */}
         <div className="flex-1 flex overflow-hidden bg-[#1d1d1f] text-[#f5f5f7]">
-          {/* Line Gutter */}
           <div
             aria-hidden="true"
             className="select-none py-4 px-3 text-right font-mono text-xs leading-6 text-[#6e6e73] bg-[#161618] border-r border-white/10 overflow-hidden"
@@ -272,7 +362,6 @@ export default function CodingIde({ problem }: Props) {
             ))}
           </div>
 
-          {/* Monospace Textarea */}
           <textarea
             ref={textareaRef}
             value={code}
@@ -307,9 +396,9 @@ export default function CodingIde({ problem }: Props) {
             </p>
             <p className="text-sm font-semibold mt-0.5">
               {!hasRun
-                ? "Ready to run 5+ test cases"
+                ? "Ready to run 6+ test cases"
                 : errorMsg
-                ? "Compilation / Runtime Error"
+                ? "Execution Stopped"
                 : `${passedCount} / ${results.length} Tests Passed`}
             </p>
           </div>

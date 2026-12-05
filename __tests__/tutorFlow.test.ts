@@ -4,7 +4,7 @@
  * independently of the AI provider.
  */
 
-import { REFERENCE_ANSWER, PRACTICE_PROBLEM } from "@/lib/conceptCard";
+import { REFERENCE_ANSWER, PRACTICE_PROBLEM, solveBinarySearch, PROBLEM_BANK } from "@/lib/conceptCard";
 import { buildSystemPrompt } from "@/lib/systemPrompt";
 
 // ─── Injection detection (extracted for testing) ───────────────────────────
@@ -243,5 +243,46 @@ describe("System prompt generation", () => {
   test("includes last misconception when provided", () => {
     const prompt = buildSystemPrompt(2, 1, false, "Learner did not update low correctly");
     expect(prompt).toContain("Learner did not update low correctly");
+  });
+
+  test("adapts prompt to a custom problem", () => {
+    const custom = PROBLEM_BANK[4]; // Missing target 25
+    const prompt = buildSystemPrompt(1, 0, false, undefined, false, custom);
+    expect(prompt).toContain(`Target: ${custom.target}`);
+    expect(prompt).toContain("return -1");
+  });
+});
+
+describe("Dynamic Binary Search solver (PDF test cases)", () => {
+  test("finds first element boundary [2, 5, 9, 14, 18, 21, 27], target 2 → 0", () => {
+    const res = solveBinarySearch([2, 5, 9, 14, 18, 21, 27], 2);
+    expect(res.found).toBe(true);
+    expect(res.final_index).toBe(0);
+  });
+
+  test("finds last element boundary [2, 5, 9, 14, 18, 21, 27], target 27 → 6", () => {
+    const res = solveBinarySearch([2, 5, 9, 14, 18, 21, 27], 27);
+    expect(res.found).toBe(true);
+    expect(res.final_index).toBe(6);
+  });
+
+  test("returns -1 when target is absent [1, 4, 7, 10, 13], target 6 → -1", () => {
+    const res = solveBinarySearch([1, 4, 7, 10, 13], 6);
+    expect(res.found).toBe(false);
+    expect(res.final_index).toBe(-1);
+  });
+
+  test("handles empty array [], target 9 → -1", () => {
+    const res = solveBinarySearch([], 9);
+    expect(res.found).toBe(false);
+    expect(res.final_index).toBe(-1);
+    expect(res.iterations.length).toBe(0);
+  });
+
+  test("handles single element [8], target 8 → 0", () => {
+    const res = solveBinarySearch([8], 8);
+    expect(res.found).toBe(true);
+    expect(res.final_index).toBe(0);
+    expect(res.middle_elements_inspected).toBe(1);
   });
 });

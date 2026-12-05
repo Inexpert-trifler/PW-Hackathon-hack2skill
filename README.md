@@ -1,16 +1,18 @@
 # AI Learning Companion — Binary Search
 
-> **Teach, Don't Tell.** An AI-powered tutor that guides learners to understand Binary Search through Socratic questioning — not by giving them the answer.
-
-## Live Demo
-
-> Deploy to Vercel and add the URL here.
+> **Teach, Don't Tell.** An AI-powered Socratic tutor that guides learners to discover Binary Search step by step — never giving away the answer prematurely.
 
 ---
 
-## Purpose
+## Chosen Vertical & Purpose
 
-This application implements the prescribed Socratic tutoring flow from the PromptWars challenge. It assesses a learner's attempt at tracing Binary Search on a fixed array, identifies gaps, and uses progressive hints to guide them toward understanding — never revealing the answer prematurely.
+- **Vertical:** Interactive Education / AI Learning Companion (Binary Search Concept Card).
+- **Approach:** Instead of acting as a standard Q&A chatbot, the companion evaluates a learner's written trace of Binary Search, detects specific misconceptions, asks at most one neutral clarifying question on Turn 1, provides up to two progressive hints, and concludes every run (max 3 turns) with an evidence-based **Understanding Summary** and a personalized **Next Step** recommendation.
+- **Stretch Features Included:**
+  - **Sandboxed Coding IDE (`</> Code IDE`)** executing learner-submitted JavaScript inside an isolated **Web Worker** with network APIs disabled and a `1500ms` infinite-loop timeout.
+  - **Live Binary Search Visualizer & Sandbox** with animated `low`, `mid`, and `high` pointers and discarded-range dimming.
+  - **Visual Concept Guide** with custom SVG diagrams (`Search Space Halving` and `O(log n)` vs `O(n)` complexity curve).
+  - **Dynamic Problem Bank + Random Challenge Generator** (`Q1`–`Q5` + `↻ Random`).
 
 ---
 
@@ -18,11 +20,12 @@ This application implements the prescribed Socratic tutoring flow from the Promp
 
 | Layer | Choice | Reason |
 |-------|--------|--------|
-| Frontend | Next.js 15 (App Router) + React | Single repo, server-side API routes, easy Vercel deployment |
-| Styling | Tailwind CSS | Rapid, consistent dark-mode UI |
-| AI | Google Gemini 1.5 Flash | Free tier, fast, structured JSON output via `responseMimeType` |
-| Backend | Next.js API Route (`/api/tutor`) | API key stays server-side, never exposed to the browser |
-| Tests | Jest + ts-jest | 35 unit tests covering state machine, injection detection, reference answer |
+| Framework | Next.js 16.5.0 (App Router) + React 19 | Single full-stack repository with server-side API route |
+| Styling | Tailwind CSS v4 + CSS Custom Properties | Apple-inspired Light & Pro Dark themes with `color-scheme` support |
+| AI Model | Google Gemini 3.5 Flash Lite (`@google/generative-ai`) | Fast, free-tier compatible, structured JSON output (`responseMimeType: "application/json"`) |
+| Backend Proxy | Next.js Route Handler (`/api/tutor`) | Keeps `GEMINI_API_KEY` strictly on the server; enforces turn/hint/label rules |
+| Code Sandbox | Browser Web Worker (`Blob` + `1500ms` timeout) | Isolates learner JS from DOM, `fetch`, `localStorage`, and server |
+| Testing | Jest + `ts-jest` | Automated unit tests for state machine, injection detection, solver, and prompt builder |
 
 ---
 
@@ -31,20 +34,18 @@ This application implements the prescribed Socratic tutoring flow from the Promp
 ### 1. Clone and install
 
 ```bash
-git clone <your-repo-url>
-cd ai-learning-companion
+git clone https://github.com/Inexpert-trifler/PW-Hackathon-hack2skill.git
+cd PW-Hackathon-hack2skill
 npm install
 ```
 
-### 2. Get a Gemini API key
+### 2. Configure environment variables
 
-1. Go to [https://aistudio.google.com/app/apikey](https://aistudio.google.com/app/apikey)
-2. Create a free API key
-3. Copy `.env.local.example` to `.env.local` and paste your key:
+1. Create a free Gemini API key at [Google AI Studio](https://aistudio.google.com/app/apikey).
+2. Copy `.env.local.example` to `.env.local` and set `GEMINI_API_KEY`:
 
 ```bash
-cp .env.local .env.local
-# Edit .env.local and replace 'your_gemini_api_key_here' with your key
+cp .env.local.example .env.local
 ```
 
 ### 3. Run locally
@@ -54,138 +55,42 @@ npm run dev
 # Open http://localhost:3000
 ```
 
-### 4. Run tests
+### 4. Run tests, lint, and build
 
 ```bash
-npx jest
-```
-
-### 5. Deploy to Vercel
-
-```bash
-npx vercel
-# Add GEMINI_API_KEY as an environment variable in the Vercel dashboard
+npm test
+npm run lint
+npm run build
 ```
 
 ---
 
-## AI Integration
+## AI Integration & Prompt Architecture
 
-### Model
-
-**Gemini 1.5 Flash** via `@google/generative-ai` SDK. The model is called exclusively from the `/api/tutor` server-side route. The API key is never sent to the browser.
-
-### Structured JSON output
-
-The model is configured with `responseMimeType: "application/json"` and `temperature: 0.3`, ensuring deterministic, parseable responses every time. The response schema is:
-
-```json
-{
-  "action": "clarify | hint | summary | solution | redirect",
-  "message": "string",
-  "misconception": "string (optional)",
-  "understanding_label": "Demonstrated Understanding | Developing | Getting Started | null",
-  "next_step": "string | null",
-  "is_correct": true | false
-}
-```
-
-### System prompt architecture
-
-The system prompt (`lib/systemPrompt.ts`) is rebuilt on every request with the current session state injected:
-
-- **Concept Card** — the Binary Search learning material, verbatim, as the sole source of truth
-- **Evaluation checkpoints** — all 5 criteria a correct answer must satisfy
-- **Hint progression rules** — Hint 1 guides toward the first mid calculation only; Hint 2 guides toward the next iteration without revealing the final index
-- **Session state** — current turn, hints given, clarification used, last misconception identified, whether the learner requested the solution
-- **Action selection rules** — explicit decision logic for each possible action
-- **Hard constraints** — 8 numbered rules the model must never violate (no answer in a hint, no information beyond the Concept Card, etc.)
-
-### Misconception detection
-
-The AI identifies the specific gap in each incorrect answer (e.g., "learner did not update `low` after first comparison") and stores it as `misconception`. The next request injects this into the system prompt via `lastMisconception`, so Hint 2 targets exactly what the learner got wrong.
+- **Server-Side Proxy (`/api/tutor`):** All Gemini calls run exclusively on the server (`app/api/tutor/route.ts`). The API key is read from `process.env.GEMINI_API_KEY` and is never sent to the browser.
+- **Structured JSON Output:** Configured with `responseMimeType: "application/json"` and `temperature: 0.3` returning:
+  `{ action, message, misconception, understanding_label, next_step, is_correct }`
+- **Dynamic System Prompt (`lib/systemPrompt.ts`):** Injects the Concept Card verbatim, dynamically computed checkpoints for the active problem, hint progression rules, current session counters, and 8 strict behavioral constraints.
+- **Application-Enforced Guardrails:** Even if the LLM output drifts, `/api/tutor` enforces:
+  - Turn limit (`1..3`), hint limit (`max 2`), and Turn-1-only clarification (`max 1`).
+  - Prompt-injection & empty-input redirection (consumes a turn, never a hint).
+  - Automatic `solution` reveal on Turn 3 failure or explicit **Show Solution**, with `Getting Started` label and `solution_table`.
+  - Clearly labelled rule-based fallback (`⚠️ AI tutor is temporarily unavailable...`) only if the Gemini provider is unreachable or fails.
 
 ---
 
-## Interaction Flow
+## Security & Privacy
 
-```
-Learner submits attempt
-        │
-        ▼
-   Turn 1 (turnCount = 1)
-        │
-        ├── Fully correct? ──────────────────────────► Summary
-        │
-        ├── Essential info missing, clarification     ► Clarifying question
-        │   not yet used?                               (counts as a turn, not a hint)
-        │
-        └── Incorrect / partial? ────────────────────► Hint 1
-                │
-                ▼
-   Turn 2 (turnCount = 2)
-                │
-                ├── Fully correct? ──────────────────► Summary
-                └── Still incorrect? ───────────────► Hint 2 (if clarify used in T1: only Hint 1 total)
-                        │
-                        ▼
-           Turn 3 (turnCount = 3) — FINAL
-                        │
-                        ├── Fully correct? ──────────► Summary
-                        └── Still incorrect? ────────► Reveal reference solution + Summary
-
-At any point: "Show Solution" ──────────────────────► Reveal solution immediately + Summary
-```
-
-### Understanding labels
-
-| Performance | Label |
-|-------------|-------|
-| Correct before any hint | **Demonstrated Understanding** |
-| Correct after one or more hints | **Developing** |
-| Required the worked solution | **Getting Started** |
-
-> A neutral clarifying question does **not** lower the label.
+- **API Key Protection:** `GEMINI_API_KEY` is server-only and `.env*` is gitignored.
+- **Input Validation:** `/api/tutor` bounds message length (`2000` chars), conversation history (`10` items), and validates sorted array inputs.
+- **Sandboxed Code Execution:** The Coding IDE runs user code inside an isolated Web Worker with `fetch`, `XMLHttpRequest`, `WebSocket`, and `importScripts` blocked and a `1500ms` timeout.
+- **Security Headers:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and `Referrer-Policy: strict-origin-when-cross-origin` configured in `next.config.ts`.
+- **Zero PII Collection:** No user accounts, logins, or personal student data are collected or stored.
 
 ---
 
-## Security
+## Known Limitations & Assumptions
 
-- **API key**: stored only in `GEMINI_API_KEY` environment variable on the server. Never in browser code, frontend bundles, or committed to the repository.
-- **Prompt injection**: detected server-side before the AI call using 13 regex patterns (ignore instructions, act as, jailbreak, reveal system prompt, etc.). Flagged messages receive a redirect response without consuming a hint.
-- **Turn/hint enforcement**: counters are maintained in React state on the client and re-validated in the API route. The AI cannot exceed these limits even if it tries.
-- **Input validation**: the API route validates `turnCount > 3` and returns HTTP 400 before calling the AI.
-- **No personal data**: no user information is collected or stored. Conversation history exists only in React state for the duration of the session.
-
----
-
-## Known Limitations
-
-- The practice problem is fixed (array `[3, 8, 12, 17, 23, 31, 38, 42, 56]`, target `31`). Supporting dynamic problems was out of scope.
-- The optional sandboxed code evaluator is not implemented.
-- If the Gemini free-tier quota is exhausted, the app falls back to rule-based responses clearly labelled with a ⚠️ warning.
-- Multilingual tutoring is not implemented.
-
----
-
-## Project Structure
-
-```
-app/
-  api/tutor/route.ts    — Server-side AI call, injection detection, limit enforcement
-  page.tsx              — Entry point
-  layout.tsx            — HTML shell, metadata
-  globals.css           — Tailwind base + custom scrollbar + fade-in animation
-components/
-  TutorChat.tsx         — Main state machine, chat UI, session management
-  ChatMessage.tsx       — Individual message bubble + solution table
-  PracticeProblem.tsx   — Always-visible array, target, trace table, formulas
-  StatusBar.tsx         — Turn/hint counters, Show Solution button
-  UnderstandingSummary.tsx — End-of-run label, explanation, next step, Start New Run
-lib/
-  types.ts              — All TypeScript types
-  conceptCard.ts        — Binary Search concept card, reference answer, hint guidance
-  systemPrompt.ts       — Dynamic system prompt builder
-__tests__/
-  tutorFlow.test.ts     — 35 unit tests
-```
+- Session state is held in client React memory and resets on page refresh or **Start New Run**.
+- In-browser Coding IDE supports JavaScript (`function binarySearch(arr, target)`).
+- Relies on Google Gemini free-tier quota; temporary provider outages fall back to the clearly labelled deterministic solver.

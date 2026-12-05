@@ -4,6 +4,10 @@ import { buildSystemPrompt } from "@/lib/systemPrompt";
 import { BinarySearchProblem, TutorRequestBody, TutorResponse } from "@/lib/types";
 import { PROBLEM_BANK, solveBinarySearch } from "@/lib/conceptCard";
 
+const MAX_MESSAGE_CHARS = 2000;
+const MAX_HISTORY_ITEMS = 10;
+const MAX_ARRAY_LENGTH = 20;
+
 const INJECTION_PATTERNS = [
   /ignore (your |all |previous )?instructions/i,
   /you are now/i,
@@ -22,6 +26,20 @@ const INJECTION_PATTERNS = [
 
 function detectInjection(message: string): boolean {
   return INJECTION_PATTERNS.some((pattern) => pattern.test(message));
+}
+
+function isValidSortedProblem(problem: unknown): problem is BinarySearchProblem {
+  if (!problem || typeof problem !== "object") return false;
+  const p = problem as BinarySearchProblem;
+  if (!Array.isArray(p.array) || p.array.length === 0 || p.array.length > MAX_ARRAY_LENGTH) {
+    return false;
+  }
+  if (typeof p.target !== "number" || !Number.isFinite(p.target)) return false;
+  for (let i = 0; i < p.array.length; i++) {
+    if (typeof p.array[i] !== "number" || !Number.isFinite(p.array[i])) return false;
+    if (i > 0 && p.array[i] <= p.array[i - 1]) return false;
+  }
+  return true;
 }
 
 function buildFallbackResponse(
@@ -66,29 +84,46 @@ function buildFallbackResponse(
 export async function POST(req: NextRequest) {
   try {
     const body: TutorRequestBody = await req.json();
-    const {
-      learnerMessage,
-      turnCount,
-      hintCount,
-      clarificationUsed,
-      conversationHistory,
-      lastMisconception,
-      showSolution,
-      problem,
-    } = body;
+    const rawMessage = typeof body.learnerMessage === "string" ? body.learnerMessage : "";
+    const learnerMessage = rawMessage.slice(0, MAX_MESSAGE_CHARS);
+    const turnCount = typeof body.turnCount === "number" ? body.turnCount : 1;
+    const hintCount = typeof body.hintCount === "number" ? Math.max(0, body.hintCount) : 0;
+    const clarificationUsed = Boolean(body.clarificationUsed);
+    const showSolution = Boolean(body.showSolution);
+    const lastMisconception =
+      typeof body.lastMisconception === "string"
+        ? body.lastMisconception.slice(0, 500)
+        : undefined;
 
-    const activeProblem: BinarySearchProblem =
-      problem && Array.isArray(problem.array) && problem.array.length > 0
-        ? problem
-        : PROBLEM_BANK[0];
+    const conversationHistory = Array.isArray(body.conversationHistory)
+      ? body.conversationHistory.slice(-MAX_HISTORY_ITEMS).map((m) => ({
+          role: m.role === "learner" ? ("learner" as const) : ("tutor" as const),
+          content: typeof m.content === "string" ? m.content.slice(0, MAX_MESSAGE_CHARS) : "",
+          timestamp: typeof m.timestamp === "number" ? m.timestamp : 0,
+        }))
+      : [];
+
+    const activeProblem: BinarySearchProblem = isValidSortedProblem(body.problem)
+      ? body.problem
+      : PROBLEM_BANK[0];
     const solved = solveBinarySearch(activeProblem.array, activeProblem.target);
 
     // Validate turn limit server-side
-    if (turnCount > 3) {
+    if (turnCount < 1 || turnCount > 3) {
       return NextResponse.json(
-        { error: "Maximum turns reached" },
+        { error: "Turn count must be between 1 and 3" },
         { status: 400 }
       );
+    }
+
+    // Handle empty or whitespace-only learner messages gracefully (counts as turn, not hint)
+    if (!showSolution && !learnerMessage.trim()) {
+      const emptyRedirect: TutorResponse = {
+        action: "redirect",
+        message: `It looks like your message was empty. Try explaining how Binary Search would locate ${activeProblem.target} in [${activeProblem.array.join(", ")}].`,
+        is_correct: false,
+      };
+      return NextResponse.json(emptyRedirect);
     }
 
     // Detect injection attempts before calling AI
@@ -126,7 +161,6 @@ export async function POST(req: NextRequest) {
       activeProblem
     );
 
-    // Build conversation history for context
     const historyText = conversationHistory
       .map((m) => `${m.role === "learner" ? "Learner" : "Tutor"}: ${m.content}`)
       .join("\n");
@@ -140,23 +174,19 @@ export async function POST(req: NextRequest) {
       const result = await model.generateContent(fullPrompt);
       rawText = result.response.text();
     } catch (aiError) {
-      console.error("Gemini API error:", aiError);
+      console.error("Gemini API error:", aiError instanceof Error ? aiError.message : "Unknown error");
       return NextResponse.json(buildFallbackResponse(turnCount, hintCount, activeProblem));
     }
 
-    // Parse the JSON response
     let parsed: TutorResponse;
     try {
-      // Strip any accidental markdown code fences
       const cleaned = rawText
         .replace(/^```json\s*/i, "")
         .replace(/^```\s*/i, "")
         .replace(/```\s*$/i, "")
         .trim();
       parsed = JSON.parse(cleaned);
-    } catch (parseError) {
-      console.error("JSON parse error:", parseError, "Raw:", rawText);
-      // Attempt to extract JSON from the response
+    } catch {
       const jsonMatch = rawText.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
         try {
@@ -169,26 +199,46 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Server-side enforcement: prevent AI from exceeding hint limit
-    if (parsed.action === "hint" && hintCount >= 2) {
+    // Server-side enforcement: explicit Show Solution always ends with solution
+    if (showSolution) {
       parsed.action = "solution";
-      parsed.understanding_label = "Getting Started";
-      parsed.solution_table = solved.iterations;
+      parsed.is_correct = false;
     }
 
-    // Server-side enforcement: prevent AI from using clarify after it was already used
-    if (parsed.action === "clarify" && clarificationUsed) {
+    // Server-side enforcement: clarifying question only permitted on Turn 1 and at most once
+    if (parsed.action === "clarify" && (clarificationUsed || turnCount !== 1)) {
       parsed.action = "hint";
     }
 
-    // Attach solution table when revealing solution
-    if (parsed.action === "solution" && !parsed.solution_table) {
+    // Server-side enforcement: on Turn 3 or when 2 hints already used, any non-summary must reveal solution
+    if ((turnCount >= 3 || hintCount >= 2) && parsed.action !== "summary" && parsed.action !== "redirect") {
+      parsed.action = "solution";
+      parsed.is_correct = false;
+    }
+
+    // Server-side enforcement: consistent understanding labels and next_step
+    if (parsed.action === "summary") {
+      parsed.is_correct = true;
+      parsed.understanding_label =
+        hintCount === 0 ? "Demonstrated Understanding" : "Developing";
+      if (!parsed.next_step) {
+        parsed.next_step =
+          "Try tracing Binary Search on an array where the target element is absent.";
+      }
+    }
+
+    if (parsed.action === "solution") {
+      parsed.is_correct = false;
+      parsed.understanding_label = "Getting Started";
       parsed.solution_table = solved.iterations;
+      if (!parsed.next_step) {
+        parsed.next_step =
+          "Revisit how mid = floor((low + high) / 2) and low/high updates narrow the search range.";
+      }
     }
 
     return NextResponse.json(parsed);
-  } catch (error) {
-    console.error("Tutor API error:", error);
+  } catch {
     return NextResponse.json(
       { error: "Internal server error" },
       { status: 500 }
